@@ -20,7 +20,7 @@ export function RsHourlyChart({ summary }: { summary: DashboardSummary }) {
 	const rejected = window.reduce((total, row) => total + row.REJECT, 0);
 
 	return (
-		<DashboardCard className="gap-0 md:col-span-2 lg:col-span-4">
+		<DashboardCard className="gap-0 md:col-span-2 lg:col-span-12">
 			<CardHeader className="border-b">
 				<CardTitle className="text-base">Ritmo de la jornada</CardTitle>
 				<CardDescription>

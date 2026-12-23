@@ -33,7 +33,7 @@ export function RsRoutesStatus({ summary }: { summary: DashboardSummary }) {
 	];
 
 	return (
-		<DashboardCard className="gap-0">
+		<DashboardCard className="gap-0 lg:col-span-3">
 			<CardHeader className="border-b">
 				<CardTitle className="text-base">Rutas de hoy</CardTitle>
 				<CardDescription>

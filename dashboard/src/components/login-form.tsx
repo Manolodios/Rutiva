@@ -51,82 +51,104 @@ export function LoginForm() {
 	}
 
 	return (
-		<div className="flex min-h-svh items-center justify-center bg-muted/30 p-4">
-			<div className="w-full max-w-sm space-y-6 rounded-xl border bg-card p-8 shadow-sm">
-				<div className="space-y-2 text-center">
-					<div className="flex justify-center">
-						<Logo className="text-2xl text-foreground" />
-					</div>
-					<p className="text-muted-foreground text-sm">
-						Panel de control de entregas
+		<div className="grid min-h-svh bg-background lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
+			<aside className="relative hidden overflow-hidden bg-[#b91c1c] text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+				<div className="absolute -right-28 -bottom-28 size-96 rounded-full border-[48px] border-white/5" />
+				<Logo className="relative z-10 text-3xl text-white" variant="inverse" />
+				<div className="relative z-10 max-w-xl">
+					<p className="text-sm font-semibold uppercase tracking-[0.18em] text-white/70">
+						Control de operaciones
+					</p>
+					<h1 className="mt-5 max-w-[12ch] text-5xl font-semibold leading-[0.95] tracking-tight xl:text-6xl">
+						Su operación, bajo control.
+					</h1>
+					<p className="mt-6 max-w-lg text-lg leading-relaxed text-white/80">
+						Rutas, entregas y actividad de la flota en una sola vista.
 					</p>
 				</div>
+				<p className="relative z-10 text-sm text-white/60">
+					© {new Date().getFullYear()} Rutiva
+				</p>
+			</aside>
 
-				<form className="space-y-4" onSubmit={onSubmit}>
-					<div className="space-y-2">
-						<label className="font-medium text-sm" htmlFor="cedula">
-							Cédula
-						</label>
-						<Input
-							autoComplete="username"
-							autoFocus
-							id="cedula"
-							inputMode="numeric"
-							onChange={(e) => setCedula(e.target.value)}
-							placeholder="Ej. 12345678"
-							value={cedula}
-						/>
+			<main className="flex min-h-svh items-center justify-center px-5 py-10 sm:px-10">
+				<div className="w-full max-w-[410px]">
+					<div className="mb-8 lg:hidden">
+						<Logo className="justify-center text-2xl" />
+					</div>
+					<div className="mb-7">
+						<h2 className="text-2xl font-semibold tracking-tight">Iniciar sesión</h2>
+						<p className="mt-1 text-sm text-muted-foreground">
+							Ingrese sus datos de acceso.
+						</p>
 					</div>
 
-					<div className="space-y-2">
-						<label className="font-medium text-sm" htmlFor="pin">
-							PIN
-						</label>
-						<Input
-							autoComplete="current-password"
-							id="pin"
-							inputMode="numeric"
-							maxLength={8}
-							onChange={(e) => setPin(e.target.value)}
-							placeholder="••••"
-							type="password"
-							value={pin}
-						/>
+					<form className="space-y-5" onSubmit={onSubmit}>
+						<div className="space-y-2">
+							<label className="text-sm font-medium" htmlFor="cedula">
+								Cédula
+							</label>
+							<Input
+								autoComplete="username"
+								autoFocus
+								className="h-11"
+								id="cedula"
+								inputMode="numeric"
+								onChange={(e) => setCedula(e.target.value)}
+								placeholder="Ej. 12345678"
+								value={cedula}
+							/>
+						</div>
+
+						<div className="space-y-2">
+							<label className="text-sm font-medium" htmlFor="pin">
+								PIN
+							</label>
+							<Input
+								autoComplete="current-password"
+								className="h-11"
+								id="pin"
+								inputMode="numeric"
+								maxLength={8}
+								onChange={(e) => setPin(e.target.value)}
+								placeholder="Ingrese su PIN"
+								type="password"
+								value={pin}
+							/>
+						</div>
+
+						{notice ? (
+							<p className="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-amber-900 text-sm dark:bg-amber-950/30 dark:text-amber-200">
+								{notice}
+							</p>
+						) : null}
+
+						{error ? (
+							<p className="rounded-lg bg-destructive/10 px-3 py-2 text-destructive text-sm">
+								{error}
+							</p>
+						) : null}
+
+						<Button className="h-11 w-full" disabled={busy} type="submit">
+							{busy ? "Ingresando…" : "Ingresar"}
+						</Button>
+					</form>
+
+					<div className="mt-8 border-t pt-6 text-sm">
+						<p className="text-muted-foreground">
+							¿Necesita una cuenta?{" "}
+							<a
+								className="font-medium text-foreground underline underline-offset-4"
+								href={WHATSAPP_URL}
+								rel="noreferrer"
+								target="_blank"
+							>
+								Solicitar acceso
+							</a>
+						</p>
 					</div>
-
-					{notice ? (
-						<p className="rounded-md border border-amber-300/60 bg-amber-50 px-3 py-2 text-amber-900 text-sm dark:bg-amber-950/30 dark:text-amber-200">
-							{notice}
-						</p>
-					) : null}
-
-					{error ? (
-						<p className="rounded-md bg-destructive/10 px-3 py-2 text-destructive text-sm">
-							{error}
-						</p>
-					) : null}
-
-					<Button className="w-full" disabled={busy} size="lg" type="submit">
-						{busy ? "Ingresando…" : "Ingresar"}
-					</Button>
-				</form>
-
-				<div className="rounded-lg border border-dashed px-4 py-3 text-center text-xs">
-					<p className="font-medium text-foreground">¿Todavía no tiene cuenta?</p>
-					<p className="mt-1 text-muted-foreground">
-						Cada empresa entra con su propia licencia. Escríbame y le activo{" "}
-						<b className="text-foreground">30 días de prueba</b>.
-					</p>
-					<a
-						className="mt-2 inline-block font-medium text-primary underline-offset-4 hover:underline"
-						href={WHATSAPP_URL}
-						rel="noreferrer"
-						target="_blank"
-					>
-						Pedir prueba por WhatsApp
-					</a>
 				</div>
-			</div>
+			</main>
 		</div>
 	);
 }

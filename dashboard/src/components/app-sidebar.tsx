@@ -36,7 +36,6 @@ export function AppSidebar() {
 		<Sidebar
 			className={cn(
 				"*:data-[slot=sidebar-inner]:bg-background",
-				"*:data-[slot=sidebar-inner]:dark:bg-[radial-gradient(60%_18%_at_10%_0%,--theme(--color-primary/.12),transparent)]",
 				"**:data-[slot=sidebar-menu-button]:[&>span]:text-foreground/75",
 				"**:data-[slot=sidebar-menu-button]:[&>svg]:text-primary/75",
 				"**:data-[slot=sidebar-group-label]:text-[10px]",

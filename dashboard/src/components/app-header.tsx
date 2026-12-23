@@ -3,7 +3,6 @@ import { Bell, Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import { DecorIcon } from "@/components/decor-icon";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
 import { visibleNavLinks } from "@/components/app-shared";
 import { CustomSidebarTrigger } from "@/components/custom-sidebar-trigger";
@@ -43,7 +42,6 @@ export function AppHeader() {
 				"bg-background/95 backdrop-blur-sm supports-backdrop-filter:bg-background/50"
 			)}
 		>
-			<DecorIcon className="hidden md:block" position="bottom-left" />
 			<div className="flex items-center gap-3">
 				<CustomSidebarTrigger />
 				<Separator

@@ -31,14 +31,20 @@ export const LogoIcon = (props: React.ComponentProps<"svg">) => (
  * Rutiva wordmark: the truck mark plus "Ru" in the current text colour and
  * "tiva" in brand red. Size it with font-size utilities (e.g. `text-2xl`).
  */
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+	className,
+	variant = "default",
+}: {
+	className?: string;
+	variant?: "default" | "inverse";
+}) {
 	return (
 		<span
 			className={`inline-flex items-center gap-1.5 font-heading font-extrabold tracking-tight ${className ?? ""}`}
 		>
 			<LogoIcon className="shrink-0" style={{ width: "1.05em", height: "1.05em" }} />
 			<span>
-				Ru<span style={{ color: BRAND_BLUE }}>tiva</span>
+				Ru<span style={{ color: variant === "inverse" ? "#fff" : BRAND_BLUE }}>tiva</span>
 			</span>
 		</span>
 	);
