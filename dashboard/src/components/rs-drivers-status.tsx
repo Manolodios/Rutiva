@@ -16,7 +16,7 @@ export function RsDriversStatus({ summary }: { summary: DashboardSummary }) {
 	const pct = total > 0 ? Math.round((active / total) * 100) : 0;
 
 	return (
-		<DashboardCard className="gap-0 lg:col-span-3">
+		<DashboardCard className="gap-0">
 			<CardHeader className="border-b">
 				<CardTitle className="text-base">Conductores hoy</CardTitle>
 				<CardDescription>

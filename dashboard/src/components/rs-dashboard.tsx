@@ -42,7 +42,7 @@ export function RsDashboard() {
 
 	return (
 		<div className="space-y-4">
-			<div className="flex flex-wrap items-end justify-between gap-3">
+			<div className="flex flex-wrap items-end justify-between gap-2">
 				<div>
 					<h1 className="font-heading font-semibold text-xl">Panel de operación</h1>
 					<p className="text-muted-foreground text-sm">
@@ -81,7 +81,7 @@ export function RsDashboard() {
 				/>
 			) : null}
 
-			<div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
+			<div className="grid grid-cols-1 gap-px bg-border p-px md:grid-cols-2 lg:grid-cols-4">
 				<RsStats summary={summary} />
 				<RsRoutesStatus summary={summary} />
 				<RsDriversStatus summary={summary} />

@@ -39,7 +39,7 @@ export function RsStats({ summary }: { summary: DashboardSummary }) {
 	return (
 		<>
 			{stats.map((stat) => (
-				<DashboardCard className="lg:col-span-3" key={stat.label}>
+				<DashboardCard key={stat.label}>
 					<CardHeader className="flex flex-row items-center justify-between">
 						<CardTitle className="font-normal text-xs tracking-wide">
 							{stat.label}

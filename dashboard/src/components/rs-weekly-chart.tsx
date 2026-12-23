@@ -35,7 +35,7 @@ export function RsWeeklyChart({ summary }: { summary: DashboardSummary }) {
 	const growth = growthPct(summary.weekly);
 
 	return (
-		<DashboardCard className="gap-0 md:col-span-2 lg:col-span-6">
+		<DashboardCard className="gap-0 md:col-span-2">
 			<CardHeader>
 				<div className="flex flex-wrap items-center gap-2">
 					<CardTitle>Actividad de escaneos</CardTitle>
