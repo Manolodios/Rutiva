@@ -24,7 +24,7 @@ const linkClass = "underline-offset-4 transition-colors hover:underline";
 export function Footer() {
   return (
     <footer className="overflow-hidden bg-maroon text-bone">
-      <div className="shell pb-8 pt-4 md:pb-10 md:pt-6">
+      <div className="shell relative z-20 pb-8 pt-4 md:pb-10 md:pt-6">
         <div
           aria-hidden="true"
           className="flex h-[22svh] min-h-[160px] max-h-[280px] items-end gap-1 md:h-[28svh] md:min-h-[220px] md:max-h-[340px]"

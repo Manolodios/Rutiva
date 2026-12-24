@@ -45,7 +45,7 @@ export function DemoSection() {
 
   return (
     <section id="demo" aria-labelledby="demo-title" className="bg-sea py-20 text-white md:py-28">
-      <div className="shell grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
+      <div className="shell relative z-20 grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
         <div className="lg:col-span-6">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-white">
             05 · Demo

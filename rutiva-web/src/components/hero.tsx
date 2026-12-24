@@ -5,7 +5,7 @@ import { WA_URL } from "@/lib/site";
 export function Hero() {
   return (
     <section id="inicio" className="relative overflow-hidden bg-brand text-white">
-      <div className="shell flex min-h-[calc(100svh-64px)] flex-col justify-between gap-14 py-14 md:min-h-[calc(100svh-72px)] md:gap-16 md:py-20">
+      <div className="shell relative z-20 flex min-h-[calc(100svh-64px)] flex-col justify-between gap-14 py-14 md:min-h-[calc(100svh-72px)] md:gap-16 md:py-20">
         <div className="max-w-[1180px]">
           <p className="flex items-start gap-3 text-sm font-semibold uppercase tracking-[0.18em] text-white md:text-[15px]">
             <span aria-hidden="true" className="mt-[7px] inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-white" />

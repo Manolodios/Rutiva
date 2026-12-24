@@ -69,7 +69,7 @@ export function Showcase() {
 
   return (
     <section id="producto" aria-labelledby="showcase-title" className="bg-bone py-20 text-ink md:py-28">
-      <div className="shell">
+      <div className="shell relative z-20">
         <div className="grid gap-6 md:grid-cols-12 md:items-end">
           <div className="md:col-span-7">
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-maroon">

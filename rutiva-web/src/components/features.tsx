@@ -22,7 +22,7 @@ const ALERTS = [
 export function Features() {
   return (
     <section id="funciones" aria-labelledby="features-title" className="bg-brand text-white">
-      <div className="shell pb-12 pt-20 md:pb-16 md:pt-28">
+      <div className="shell relative z-20 pb-12 pt-20 md:pb-16 md:pt-28">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-white">
           03 · Funciones
         </p>
@@ -40,7 +40,7 @@ export function Features() {
           className="feature-sheet bg-sea text-white"
           style={sheetStyle(0)}
         >
-          <div className="shell flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
+          <div className="shell relative z-20 flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
             <div className="flex items-baseline gap-4">
               <span className="text-sm font-semibold tabular-nums">01</span>
               <h3 className="text-[clamp(1.4rem,2.2vw,2rem)] font-semibold leading-tight tracking-[-0.02em]">
@@ -131,7 +131,7 @@ export function Features() {
           className="feature-sheet bg-mustard text-ink"
           style={sheetStyle(1)}
         >
-          <div className="shell flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
+          <div className="shell relative z-20 flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
             <div className="flex items-baseline gap-4">
               <span className="text-sm font-semibold tabular-nums">02</span>
               <h3 className="text-[clamp(1.4rem,2.2vw,2rem)] font-semibold leading-tight tracking-[-0.02em]">
@@ -231,7 +231,7 @@ export function Features() {
           className="feature-sheet bg-maroon text-bone"
           style={sheetStyle(2)}
         >
-          <div className="shell flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
+          <div className="shell relative z-20 flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
             <div className="flex items-baseline gap-4">
               <span className="text-sm font-semibold tabular-nums">03</span>
               <h3 className="text-[clamp(1.4rem,2.2vw,2rem)] font-semibold leading-tight tracking-[-0.02em]">
@@ -305,7 +305,7 @@ export function Features() {
           className="feature-sheet bg-bone text-ink"
           style={sheetStyle(3)}
         >
-          <div className="shell flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
+          <div className="shell relative z-20 flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
             <div className="flex items-baseline gap-4">
               <span className="text-sm font-semibold tabular-nums">04</span>
               <h3 className="text-[clamp(1.4rem,2.2vw,2rem)] font-semibold leading-tight tracking-[-0.02em]">

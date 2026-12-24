@@ -4,7 +4,7 @@ export function FAQ() {
   return (
     <section id="preguntas" aria-labelledby="faq-title">
       <div className="bg-maroon py-14 text-bone md:py-20">
-        <div className="shell flex min-h-[22svh] flex-col justify-end md:min-h-[28svh]">
+        <div className="shell relative z-20 flex min-h-[22svh] flex-col justify-end md:min-h-[28svh]">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-bone">
             06 · Antes de empezar
           </p>
@@ -23,7 +23,7 @@ export function FAQ() {
             key={item.q}
             className={index % 2 === 0 ? "bg-bone text-ink" : "bg-surface text-ink"}
           >
-            <div className="shell grid gap-3 py-9 md:grid-cols-12 md:gap-8 md:py-12">
+            <div className="shell relative z-20 grid gap-3 py-9 md:grid-cols-12 md:gap-8 md:py-12">
               <h3 className="text-[clamp(1.25rem,1.9vw,1.75rem)] font-semibold leading-snug tracking-[-0.01em] md:col-span-5">
                 {item.q}
               </h3>

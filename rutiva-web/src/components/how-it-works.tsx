@@ -4,7 +4,7 @@ export function HowItWorks() {
   return (
     <section id="como-funciona" aria-labelledby="how-title">
       <div className="bg-bone pb-12 pt-20 text-ink md:pb-16 md:pt-28">
-        <div className="shell grid gap-6 md:grid-cols-12 md:items-end">
+        <div className="shell relative z-20 grid gap-6 md:grid-cols-12 md:items-end">
           <div className="md:col-span-7">
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-maroon">
               02 · Cómo funciona
@@ -24,7 +24,7 @@ export function HowItWorks() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
         {/* 01 · Manifiesto */}
-        <article className="flex min-h-[520px] flex-col justify-between gap-10 bg-mustard p-6 text-ink sm:p-8 lg:min-h-[76svh] lg:p-9 xl:p-10">
+        <article className="flex min-h-[520px] flex-col justify-between gap-10 bg-mustard p-6 text-ink sm:p-8 lg:min-h-[76svh] lg:p-9 xl:p-10 [&>*]:relative [&>*]:z-20">
           <div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-sm font-semibold uppercase tracking-[0.16em]">Paso 01</span>
@@ -74,7 +74,7 @@ export function HowItWorks() {
         </article>
 
         {/* 02 · Sale el camión */}
-        <article className="flex min-h-[520px] flex-col justify-between gap-10 bg-maroon p-6 text-bone sm:p-8 lg:min-h-[76svh] lg:p-9 xl:p-10">
+        <article className="flex min-h-[520px] flex-col justify-between gap-10 bg-maroon p-6 text-bone sm:p-8 lg:min-h-[76svh] lg:p-9 xl:p-10 [&>*]:relative [&>*]:z-20">
           <div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-sm font-semibold uppercase tracking-[0.16em]">Paso 02</span>
@@ -118,7 +118,7 @@ export function HowItWorks() {
         </article>
 
         {/* 03 · Escaneo */}
-        <article className="flex min-h-[520px] flex-col justify-between gap-10 bg-sea p-6 text-white sm:p-8 lg:min-h-[76svh] lg:p-9 xl:p-10">
+        <article className="flex min-h-[520px] flex-col justify-between gap-10 bg-sea p-6 text-white sm:p-8 lg:min-h-[76svh] lg:p-9 xl:p-10 [&>*]:relative [&>*]:z-20">
           <div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-sm font-semibold uppercase tracking-[0.16em]">Paso 03</span>
@@ -161,7 +161,7 @@ export function HowItWorks() {
         </article>
 
         {/* 04 · Cierre del día */}
-        <article className="flex min-h-[520px] flex-col justify-between gap-10 bg-brand p-6 text-white sm:p-8 lg:min-h-[76svh] lg:p-9 xl:p-10">
+        <article className="flex min-h-[520px] flex-col justify-between gap-10 bg-brand p-6 text-white sm:p-8 lg:min-h-[76svh] lg:p-9 xl:p-10 [&>*]:relative [&>*]:z-20">
           <div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-sm font-semibold uppercase tracking-[0.16em]">Paso 04</span>

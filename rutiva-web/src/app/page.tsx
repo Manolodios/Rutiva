@@ -8,6 +8,7 @@ import { DemoSection } from "@/components/demo-section";
 import { FAQ } from "@/components/faq";
 import { CtaBand } from "@/components/cta-band";
 import { Footer } from "@/components/footer";
+import MagnetLines from "@/components/magnet-lines";
 import { faqs } from "@/lib/faq";
 import { APK_URLS, PRICING, SITE_URL } from "@/lib/site";
 
@@ -82,7 +83,25 @@ export default function Home() {
       <JsonLd data={softwareJsonLd} />
       <JsonLd data={faqJsonLd} />
       <SiteHeader />
-      <main className="flex-1">
+      <main className="relative flex-1">
+        {/* Fixed red arrows behind all foreground content and above chapter
+            backgrounds, so they follow the pointer across the whole page. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 overflow-hidden"
+        >
+          <MagnetLines
+            lineColor="#dc1928"
+            spacing={56}
+            lineWidth={2.2}
+            lineHeight={18}
+            radius={240}
+            fade={0.35}
+            stretch={0.25}
+            bounce={0.55}
+            style={{ height: "100vh", width: "100vw" }}
+          />
+        </div>
         <Hero />
         <Showcase />
         <HowItWorks />

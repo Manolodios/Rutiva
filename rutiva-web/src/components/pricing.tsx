@@ -29,7 +29,7 @@ export function Pricing() {
 
   return (
     <section id="precios" aria-labelledby="pricing-title" className="bg-mustard py-20 text-ink md:py-28">
-      <div className="shell">
+      <div className="shell relative z-20">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-ink">
           04 · Precios
         </p>

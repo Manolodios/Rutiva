@@ -9,7 +9,7 @@ export function CtaBand() {
         rel="noopener noreferrer"
         className="group block overflow-hidden bg-maroon pb-3 text-bone transition-colors hover:bg-bone hover:text-maroon focus-visible:bg-bone focus-visible:text-maroon md:pb-5"
       >
-        <div className="shell flex min-h-[46svh] flex-col justify-between gap-8 pt-8 md:min-h-[60svh] md:pt-10">
+        <div className="shell relative z-20 flex min-h-[46svh] flex-col justify-between gap-8 pt-8 md:min-h-[60svh] md:pt-10">
           <div className="flex items-start justify-between gap-6">
             <p className="max-w-[28ch] text-lg font-medium leading-snug md:text-xl">
               Un mensaje y te mostramos la demo con tus rutas.
