@@ -28,7 +28,7 @@ export default function MagnetLines({
   className,
   style,
   lineColor = "#dc1928",
-  contrastColor = "#f4f0e8",
+  contrastColor = "#0b0807",
   spacing = 56,
   lineWidth = 2,
   lineHeight = 18,
@@ -217,8 +217,8 @@ export default function MagnetLines({
           line.y + Math.sin(line.angle) * len / 2
         );
 
-        // Subtle light edge from the brand paper tone so the red lines stay
-        // visible over brand red and dark chapters while blending over bone.
+        // Subtle dark edge so the red lines stay legible over brand accents
+        // while blending into the dark chapter backgrounds.
         ctx.strokeStyle = contrastColor;
         ctx.lineWidth = w + 2.6;
         ctx.globalAlpha = alphaVal * 0.6;

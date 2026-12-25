@@ -28,9 +28,9 @@ export function Pricing() {
     : `Con 10 camiones la tarifa baja a $${PRICING.volumePrice} por camión ($${PRICING.volumeFrom * PRICING.volumePrice}/mes).`;
 
   return (
-    <section id="precios" aria-labelledby="pricing-title" className="bg-mustard py-20 text-ink md:py-28">
+    <section id="precios" aria-labelledby="pricing-title" className="bg-ochre py-20 text-ink md:py-28">
       <div className="shell relative z-20">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-ink">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-mustard">
           04 · Precios
         </p>
 
@@ -39,7 +39,7 @@ export function Pricing() {
           className="mt-5 max-w-[15ch] text-[clamp(2.6rem,8.2vw,7.5rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-ink"
         >
           Desde{" "}
-          <span className="inline-block rounded-[0.16em] bg-sea px-[0.12em] pb-[0.04em] text-white">
+          <span className="inline-block rounded-[0.16em] bg-brand px-[0.12em] pb-[0.04em] text-white">
             $15
           </span>{" "}
           por camión al mes.
@@ -47,11 +47,11 @@ export function Pricing() {
 
         <div className="mt-8 grid gap-8 md:mt-12 md:grid-cols-12 md:items-start">
           <div className="md:col-span-6">
-            <p className="max-w-[46ch] text-lg leading-relaxed text-ink md:text-xl">
+            <p className="max-w-[46ch] text-lg leading-relaxed text-ink/85 md:text-xl">
               Cada mes, mínimo $30. Desde 10 camiones, $12 por camión. 30 días de prueba, sin permanencia y pago por WhatsApp. La app Android y el panel web están incluidos.
             </p>
 
-            <p className="mt-6 text-sm font-semibold uppercase tracking-[0.16em] text-ink">
+            <p className="mt-6 text-sm font-semibold uppercase tracking-[0.16em] text-mustard">
               Lo incluye
             </p>
             <ul className="mt-3 flex flex-wrap gap-2.5">
@@ -72,7 +72,7 @@ export function Pricing() {
               href={WA_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-white transition-colors hover:bg-maroon focus-visible:outline-ink"
+              className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink"
             >
               <MessageCircle className="h-5 w-5" aria-hidden="true" />
               Pedir demo por WhatsApp
@@ -87,10 +87,10 @@ export function Pricing() {
         </div>
 
         {/* Calculadora de un solo plan */}
-        <div className="mt-12 rounded-[24px] border-2 border-ink bg-bone p-6 text-ink md:mt-16 md:p-8">
+        <div className="mt-12 rounded-[24px] border border-ink/15 bg-bone p-6 text-ink md:mt-16 md:p-8">
           <div className="grid gap-8 md:grid-cols-12 md:items-center md:gap-10">
             <div className="md:col-span-6">
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-maroon">
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-ember">
                 Calculadora
               </p>
               <label
@@ -109,7 +109,7 @@ export function Pricing() {
                   onClick={() => setTrucks((value) => Math.max(1, value - 1))}
                   disabled={trucks <= 1}
                   aria-label="Quitar un camión"
-                  className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink text-ink transition-colors hover:bg-ink hover:text-bone disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink/30 text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Minus className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -138,7 +138,7 @@ export function Pricing() {
                   onClick={() => setTrucks((value) => Math.min(MAX_TRUCKS, value + 1))}
                   disabled={trucks >= MAX_TRUCKS}
                   aria-label="Agregar un camión"
-                  className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink text-ink transition-colors hover:bg-ink hover:text-bone disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink/30 text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Plus className="h-5 w-5" aria-hidden="true" />
                 </button>

@@ -21,14 +21,14 @@ const ALERTS = [
 
 export function Features() {
   return (
-    <section id="funciones" aria-labelledby="features-title" className="bg-brand text-white">
+    <section id="funciones" aria-labelledby="features-title" className="bg-wine text-ink">
       <div className="shell relative z-20 pb-12 pt-20 md:pb-16 md:pt-28">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-white">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-ember">
           03 · Funciones
         </p>
         <h2
           id="features-title"
-          className="mt-4 max-w-[13ch] text-[clamp(2.75rem,6.5vw,6rem)] font-semibold leading-[0.92] tracking-[-0.035em] text-white"
+          className="mt-4 max-w-[13ch] text-[clamp(2.75rem,6.5vw,6rem)] font-semibold leading-[0.92] tracking-[-0.035em] text-ink"
         >
           Lo que no se te puede escapar
         </h2>
@@ -37,7 +37,7 @@ export function Features() {
       <div className="px-3 sm:px-5 md:px-6">
         {/* 01 · Sin señal */}
         <article
-          className="feature-sheet bg-sea text-white"
+          className="feature-sheet bg-sea text-ink"
           style={sheetStyle(0)}
         >
           <div className="shell relative z-20 flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
@@ -50,7 +50,7 @@ export function Features() {
 
             <div className="mt-6 grid flex-1 items-center gap-8 md:mt-8 md:grid-cols-12 md:gap-10">
               <div className="order-2 md:order-1 md:col-span-5">
-                <p className="max-w-[40ch] text-[17px] leading-relaxed text-white md:text-lg">
+                <p className="max-w-[40ch] text-[17px] leading-relaxed text-ink/85 md:text-lg">
                   La app del conductor guarda cada escaneo en el teléfono aunque no haya internet. Cuando vuelve la señal, sube todo solo y conserva la hora y la ubicación originales.
                 </p>
                 <ul className="mt-6 space-y-3 text-[15px] md:text-base">
@@ -73,7 +73,7 @@ export function Features() {
                 <div
                   role="img"
                   aria-label="Pantalla del teléfono con la ruta P84LS6V: dos entregas guardadas sin señal y una visita pendiente."
-                  className="mx-auto w-full max-w-[360px] rounded-[38px] bg-ink p-2.5 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.55)]"
+                  className="mx-auto w-full max-w-[360px] rounded-[38px] border border-ink/10 bg-bone p-2.5 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.85)]"
                 >
                   <div className="overflow-hidden rounded-[30px] bg-paper text-ink">
                     <div className="flex items-center justify-between gap-3 border-b border-ink/10 px-5 py-4">
@@ -83,12 +83,12 @@ export function Features() {
                         </p>
                         <p className="mt-0.5 text-sm font-semibold">Ruta P84LS6V</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-bone">
+                      <span className="shrink-0 rounded-full bg-brand px-2.5 py-1 text-[11px] font-semibold text-white">
                         Sin señal
                       </span>
                     </div>
 
-                    <div className="mx-4 mt-4 flex items-center gap-2 rounded-xl bg-mustard px-3 py-2 text-[13px] font-semibold text-ink">
+                    <div className="mx-4 mt-4 flex items-center gap-2 rounded-xl bg-mustard px-3 py-2 text-[13px] font-semibold text-[#1a0e0a]">
                       <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
                       2 registros esperando señal
                     </div>
@@ -97,7 +97,7 @@ export function Features() {
                       {PHONE_ROWS.map((row) => (
                         <li
                           key={row.client}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-ink/10 bg-white px-3.5 py-3"
+                          className="flex items-center justify-between gap-3 rounded-xl border border-ink/10 bg-bone px-3.5 py-3"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold">{row.client}</p>
@@ -106,7 +106,7 @@ export function Features() {
                           <span
                             className={
                               row.saved
-                                ? "shrink-0 rounded-full bg-sea px-2.5 py-1 text-[11px] font-semibold text-white"
+                                ? "shrink-0 rounded-full bg-brand px-2.5 py-1 text-[11px] font-semibold text-white"
                                 : "shrink-0 rounded-full border border-ink/25 px-2.5 py-1 text-[11px] font-medium text-muted"
                             }
                           >
@@ -128,7 +128,7 @@ export function Features() {
 
         {/* 02 · Prueba de cada entrega */}
         <article
-          className="feature-sheet bg-mustard text-ink"
+          className="feature-sheet bg-ochre text-ink"
           style={sheetStyle(1)}
         >
           <div className="shell relative z-20 flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
@@ -174,7 +174,7 @@ export function Features() {
                       <p className="mt-1 text-lg font-semibold">Bodega La Rosa</p>
                       <p className="text-sm text-muted">Cabimas, Zulia · Ruta 01</p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sea px-3 py-1.5 text-xs font-semibold text-white">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white">
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       Entregada
                     </span>
@@ -228,7 +228,7 @@ export function Features() {
 
         {/* 03 · Antifraude */}
         <article
-          className="feature-sheet bg-maroon text-bone"
+          className="feature-sheet bg-maroon text-ink"
           style={sheetStyle(2)}
         >
           <div className="shell relative z-20 flex flex-col pb-10 pt-4 md:min-h-[78svh] md:pb-14 md:pt-5">
@@ -241,7 +241,7 @@ export function Features() {
 
             <div className="mt-6 grid flex-1 items-center gap-8 md:mt-8 md:grid-cols-12 md:gap-10">
               <div className="order-2 md:order-1 md:col-span-5">
-                <p className="max-w-[40ch] text-[17px] leading-relaxed text-bone md:text-lg">
+                <p className="max-w-[40ch] text-[17px] leading-relaxed text-ink/85 md:text-lg">
                   La app marca GPS simulado, escaneos duplicados, reloj alterado y productos fuera del manifiesto. El panel los muestra como alertas del día para revisar antes de cerrar.
                 </p>
                 <ul className="mt-6 space-y-3 text-[15px] md:text-base">
@@ -264,14 +264,14 @@ export function Features() {
                 <div
                   role="img"
                   aria-label="Tarjeta de alertas del panel: 7 alertas en 24 horas por reloj adelantado, productos fuera del manifiesto, bloqueo de PIN y GPS simulado."
-                  className="mx-auto w-full max-w-[480px] rounded-[22px] bg-white p-5 text-ink shadow-[0_24px_50px_-32px_rgba(0,0,0,0.55)] md:p-6"
+                  className="mx-auto w-full max-w-[480px] rounded-[22px] border border-ink/10 bg-surface p-5 text-ink shadow-[0_24px_50px_-32px_rgba(0,0,0,0.85)] md:p-6"
                 >
                   <div className="flex items-end justify-between gap-4 border-b border-ink/10 pb-4">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                         Alertas (24 h)
                       </p>
-                      <p className="mt-1 text-4xl font-semibold leading-none tracking-[-0.03em] text-brand">
+                      <p className="mt-1 text-4xl font-semibold leading-none tracking-[-0.03em] text-ember">
                         7
                       </p>
                     </div>
@@ -287,7 +287,7 @@ export function Features() {
                         className="flex items-center justify-between gap-3 rounded-xl border border-ink/10 bg-paper px-3.5 py-2.5"
                       >
                         <span className="flex items-center gap-2.5 font-medium">
-                          <TriangleAlert className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                          <TriangleAlert className="h-4 w-4 shrink-0 text-ember" aria-hidden="true" />
                           {alert.label}
                         </span>
                         <span className="font-semibold tabular-nums">{alert.count}</span>
@@ -336,7 +336,7 @@ export function Features() {
 
               <div className="order-1 md:order-2 md:col-span-7">
                 <div className="mx-auto w-full max-w-[620px]">
-                  <div className="overflow-hidden rounded-[20px] border border-ink/15 bg-white p-2 shadow-[0_24px_50px_-32px_rgba(42,17,16,0.45)]">
+                  <div className="overflow-hidden rounded-[20px] border border-ink/10 bg-paper p-2 shadow-[0_24px_50px_-32px_rgba(0,0,0,0.85)]">
                     <img
                       src="/img/producto-reportes.webp"
                       alt="Pantalla de Reportes de Rutiva con filtros de fecha y ruta, botones para descargar Excel y PDF, y vista previa del día."

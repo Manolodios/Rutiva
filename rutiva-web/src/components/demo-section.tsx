@@ -44,23 +44,23 @@ export function DemoSection() {
   }
 
   return (
-    <section id="demo" aria-labelledby="demo-title" className="bg-sea py-20 text-white md:py-28">
+    <section id="demo" aria-labelledby="demo-title" className="bg-sea py-20 text-ink md:py-28">
       <div className="shell relative z-20 grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
         <div className="lg:col-span-6">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-white">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-ember">
             05 · Demo
           </p>
           <h2
             id="demo-title"
-            className="mt-4 max-w-[12ch] text-[clamp(2.75rem,5.8vw,5.25rem)] font-semibold leading-[0.94] tracking-[-0.03em] text-white"
+            className="mt-4 max-w-[12ch] text-[clamp(2.75rem,5.8vw,5.25rem)] font-semibold leading-[0.94] tracking-[-0.03em] text-ink"
           >
             La demo está abierta.
           </h2>
-          <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-white md:text-xl">
+          <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-ink/85 md:text-xl">
             Entra al panel con estos datos y recorre rutas, mapa, camiones y reportes. Es una empresa de ejemplo en Cabimas y la demo es de solo lectura: puedes mirar todo sin romper nada.
           </p>
 
-          <ul className="mt-8 space-y-3 text-white">
+          <ul className="mt-8 space-y-3 text-ink">
             <li className="flex items-start gap-3">
               <Check className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
               <span>
@@ -82,7 +82,7 @@ export function DemoSection() {
               href={APP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-white px-7 text-base font-semibold text-deep transition-colors hover:bg-bone focus-visible:outline-white"
+              className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink"
             >
               Abrir el panel demo
               <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
@@ -104,7 +104,7 @@ export function DemoSection() {
                   Empresa de ejemplo · {DEMO_CREDENTIALS.city}
                 </p>
               </div>
-              <span className="hidden shrink-0 rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-bone sm:inline-flex">
+              <span className="hidden shrink-0 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white sm:inline-flex">
                 Solo lectura
               </span>
             </div>
@@ -115,7 +115,7 @@ export function DemoSection() {
                 return (
                   <div
                     key={row.key}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-white px-4 py-3"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-bone px-4 py-3"
                   >
                     <div className="min-w-0">
                       <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
@@ -137,7 +137,7 @@ export function DemoSection() {
                             ? "Copiar PIN de la demo"
                             : "Copiar cédula de la demo"
                       }
-                      className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border-2 border-ink px-4 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-bone"
+                      className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border-2 border-ink/30 px-4 text-sm font-semibold text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white"
                     >
                       {isCopied ? (
                         <>

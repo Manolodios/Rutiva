@@ -35,7 +35,7 @@ export function SiteHeader() {
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="text-[15px] font-medium text-ink underline-offset-4 transition-colors hover:text-maroon hover:underline"
+                  className="text-[15px] font-medium text-ink underline-offset-4 transition-colors hover:text-ember hover:underline"
                 >
                   {link.label}
                 </Link>
@@ -47,7 +47,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-2 sm:gap-3">
           <a
             href={APP_URL}
-            className="hidden items-center rounded-md px-2 py-2 text-[15px] font-medium text-ink underline-offset-4 transition-colors hover:text-maroon hover:underline min-[480px]:inline-flex"
+            className="hidden items-center rounded-md px-2 py-2 text-[15px] font-medium text-ink underline-offset-4 transition-colors hover:text-ember hover:underline min-[480px]:inline-flex"
           >
             Entrar al panel
           </a>
@@ -55,7 +55,7 @@ export function SiteHeader() {
             href={WA_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden h-11 items-center gap-2 rounded-full bg-brand px-5 text-[15px] font-semibold text-white transition-colors hover:bg-maroon focus-visible:outline-ink sm:inline-flex"
+            className="hidden h-11 items-center gap-2 rounded-full bg-brand px-5 text-[15px] font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink sm:inline-flex"
           >
             <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />
             Pedir demo

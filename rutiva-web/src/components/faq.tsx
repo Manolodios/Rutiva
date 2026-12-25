@@ -3,14 +3,14 @@ import { faqs } from "@/lib/faq";
 export function FAQ() {
   return (
     <section id="preguntas" aria-labelledby="faq-title">
-      <div className="bg-maroon py-14 text-bone md:py-20">
+      <div className="bg-maroon py-14 text-ink md:py-20">
         <div className="shell relative z-20 flex min-h-[22svh] flex-col justify-end md:min-h-[28svh]">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-bone">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-ember">
             06 · Antes de empezar
           </p>
           <h2
             id="faq-title"
-            className="mt-4 text-[clamp(2.6rem,7.4vw,6.75rem)] font-semibold leading-[0.93] tracking-[-0.035em] text-bone"
+            className="mt-4 text-[clamp(2.6rem,7.4vw,6.75rem)] font-semibold leading-[0.93] tracking-[-0.035em] text-ink"
           >
             Preguntas frecuentes
           </h2>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { ArrowUpRight, Download } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import {
@@ -11,19 +11,19 @@ import {
 const year = new Date().getFullYear();
 
 const LETTER_BLOCKS = [
-  { letter: "R", bg: "bg-bone", fg: "text-maroon", height: "h-full" },
-  { letter: "U", bg: "bg-mustard", fg: "text-maroon", height: "h-[80%]" },
-  { letter: "T", bg: "bg-sea", fg: "text-bone", height: "h-[94%]" },
-  { letter: "I", bg: "bg-brand", fg: "text-bone", height: "h-[68%]" },
-  { letter: "V", bg: "bg-bone", fg: "text-maroon", height: "h-[86%]" },
-  { letter: "A", bg: "bg-mustard", fg: "text-maroon", height: "h-[74%]" },
+  { letter: "R", bg: "bg-paper", fg: "text-ink", height: "h-full" },
+  { letter: "U", bg: "bg-ochre", fg: "text-mustard", height: "h-[80%]" },
+  { letter: "T", bg: "bg-sea", fg: "text-ink", height: "h-[94%]" },
+  { letter: "I", bg: "bg-brand", fg: "text-white", height: "h-[68%]" },
+  { letter: "V", bg: "bg-paper", fg: "text-ink", height: "h-[86%]" },
+  { letter: "A", bg: "bg-ochre", fg: "text-mustard", height: "h-[74%]" },
 ];
 
 const linkClass = "underline-offset-4 transition-colors hover:underline";
 
 export function Footer() {
   return (
-    <footer className="overflow-hidden bg-maroon text-bone">
+    <footer className="overflow-hidden bg-maroon text-ink">
       <div className="shell relative z-20 pb-8 pt-4 md:pb-10 md:pt-6">
         <div
           aria-hidden="true"
@@ -45,17 +45,17 @@ export function Footer() {
         <div className="mt-12 grid grid-cols-2 gap-8 md:mt-16 md:grid-cols-12 md:gap-6">
           <div className="col-span-2 md:col-span-4">
             <div className="flex items-center gap-3">
-              <LogoMark className="h-10 w-10 rounded-[12px] bg-bone text-maroon" />
+              <LogoMark className="h-10 w-10 rounded-[12px] bg-brand text-white" />
               <span className="text-xl font-semibold tracking-[-0.02em]">Rutiva</span>
             </div>
-            <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-bone">
+            <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-ink/80">
               Control de rutas y entregas para distribuidoras en Venezuela. Escaneo QR sin señal, mapa en vivo y reportes.
             </p>
-            <p className="mt-3 text-[15px] font-medium text-bone">Hecho en Venezuela.</p>
+            <p className="mt-3 text-[15px] font-medium text-ink">Hecho en Venezuela.</p>
           </div>
 
           <div className="md:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-bone">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
               Producto
             </p>
             <ul className="mt-4 space-y-2.5 text-[15px]">
@@ -78,7 +78,7 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-bone">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
               Descargas
             </p>
             <ul className="mt-4 space-y-2.5 text-[15px]">
@@ -95,11 +95,11 @@ export function Footer() {
                 </a>
               </li>
             </ul>
-            <p className="mt-3 text-xs text-bone">Android 7 o superior</p>
+            <p className="mt-3 text-xs text-muted">Android 7 o superior</p>
           </div>
 
           <div className="md:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-bone">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
               La página
             </p>
             <ul className="mt-4 space-y-2.5 text-[15px]">
@@ -122,7 +122,7 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-bone">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
               Contacto
             </p>
             <ul className="mt-4 space-y-2.5 text-[15px]">
@@ -141,13 +141,13 @@ export function Footer() {
                   {WA_PHONE_DISPLAY}
                 </a>
               </li>
-              <li className="text-bone">Cabimas, Zulia</li>
-              <li className="text-bone">Venezuela</li>
+              <li className="text-muted">Cabimas, Zulia</li>
+              <li className="text-muted">Venezuela</li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-4 border-t border-bone/25 pt-6 text-sm text-bone md:mt-14 md:flex-row md:items-center md:justify-between">
+        <div className="mt-12 flex flex-col gap-4 border-t border-ink/15 pt-6 text-sm text-ink md:mt-14 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-1">
             <p>© {year} Rutiva. Todos los derechos reservados.</p>
             <p>Los datos de la demo son de una empresa ficticia.</p>
@@ -161,7 +161,7 @@ export function Footer() {
             </a>
             <a
               href="#inicio"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-bone px-5 text-sm font-semibold text-maroon transition-colors hover:bg-white focus-visible:outline-bone"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink"
             >
               Volver arriba
               <ArrowUpRight className="h-4 w-4 -rotate-45" aria-hidden="true" />

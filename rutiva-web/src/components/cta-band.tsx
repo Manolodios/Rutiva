@@ -7,7 +7,7 @@ export function CtaBand() {
         href={WA_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="group block overflow-hidden bg-maroon pb-3 text-bone transition-colors hover:bg-bone hover:text-maroon focus-visible:bg-bone focus-visible:text-maroon md:pb-5"
+        className="group block overflow-hidden bg-maroon pb-3 text-ink transition-colors hover:bg-brand hover:text-white focus-visible:bg-brand focus-visible:text-white md:pb-5"
       >
         <div className="shell relative z-20 flex min-h-[46svh] flex-col justify-between gap-8 pt-8 md:min-h-[60svh] md:pt-10">
           <div className="flex items-start justify-between gap-6">
