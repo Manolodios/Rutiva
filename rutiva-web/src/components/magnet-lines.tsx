@@ -57,9 +57,6 @@ export default function MagnetLines({
     canvas.width = width;
     canvas.height = height;
 
-    const reduceMotion =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-
     let lines: Line[] = [];
 
     const buildLines = () => {
@@ -73,7 +70,7 @@ export default function MagnetLines({
           lines.push({
             x: col * spacing + spacing / 2,
             y: row * spacing + spacing / 2,
-            angle: reduceMotion ? targetAngle : 0,
+            angle: 0,
             targetAngle,
           });
         }
@@ -138,14 +135,12 @@ export default function MagnetLines({
       }
     };
 
-    if (!reduceMotion) {
-      window.addEventListener("mousemove", onMouseMove);
-      window.addEventListener("mouseleave", onMouseLeave);
-      window.addEventListener("touchmove", onTouchMove, { passive: true });
-      window.addEventListener("touchstart", onTouchStart, { passive: true });
-      window.addEventListener("touchend", onTouchEnd);
-      window.addEventListener("touchcancel", onTouchEnd);
-    }
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseleave", onMouseLeave);
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd);
+    window.addEventListener("touchcancel", onTouchEnd);
     window.addEventListener("scroll", onScroll, { passive: true });
 
     const ro = new ResizeObserver(() => {
@@ -244,7 +239,7 @@ export default function MagnetLines({
       if (document.hidden) {
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
-      } else if (!reduceMotion) {
+      } else {
         schedule();
       }
     };
