@@ -1,37 +1,39 @@
 # Rutiva — Arquitectura
 
-SaaS B2B multi-empresa de rastreo de carga: backend FastAPI + dashboard web +
-app móvil Flutter, con licenciamiento anti-piratería y operación offline-first.
+SaaS B2B multi-empresa de rastreo de carga: backend en **Rust (Axum + SQLx + Tokio)** +
+dashboard web + app de escritorio **Tauri v2** + app móvil Flutter, con licenciamiento
+anti-piratería y operación offline-first.
 
 ## Monorepo
 
 ```
-backend/    API FastAPI (Python 3.11+) — SQLAlchemy + Pydantic v2
+backend/    API Rust (Edition 2024 · Axum 0.8 · SQLx 0.8 · Tokio) — PostgreSQL + SQLite
 dashboard/  Panel web (React 19 + Vite + Tailwind + shadcn/ui)
 web/        Build del panel (versionado); el backend lo sirve en /app
 landing/    Página comercial estática (HTML/CSS); el backend la sirve en /
-desktop/    App de escritorio Windows (Electron)
+desktop/    App de escritorio nativa (Tauri v2 / Rust)
 mobile/     App Flutter (Android) para CONDUCTOR y BODEGA
 docs/       API.md (contrato) + ARCHITECTURE.md + DESPLIEGUE-NUBE.md
 docker-compose.yml
-render.yaml # despliegue en la nube gratis (Render + Supabase)
+render.yaml # despliegue en la nube gratis (Render Docker + Supabase)
 ```
 
 ## Backend
 
-Capas (import de arriba hacia abajo, sin ciclos):
+Capas (`backend/src/`):
 
 ```
-app/
-  main.py            # app factory, handlers de error, estáticos (/uploads, /web)
-  middleware/        # LicenseGuardMiddleware
-  api/deps.py        # auth JWT, roles, MobileContext
-  api/v1/            # routers: auth, mobile/*, admin/*, platform
-  services/          # lógica de negocio (scans, licensing, manifest, reports…)
-  models/            # SQLAlchemy 2.x
-  schemas/           # Pydantic v2 (contratos HTTP)
-  core/              # config, seguridad (JWT/bcrypt), cache, geo
-  db/                # sesión + init_db (auto-create + seed)
+src/
+  main.rs            # binario HTTP + flags CLI (--init-db-only, --refresh-demo)
+  lib.rs             # AppState, create_app(), CORS, montajes estáticos (/uploads, /app, /)
+  error.rs           # AppError uniforme {detail, code} + extractor JsonBody (422)
+  middleware/        # license_guard_middleware, security_headers_middleware (CSP, HSTS, Cache-Control)
+  api/               # extractores (deps.rs) y routers: auth, mobile, driver, admin/*, platform, pod
+  services/          # lógica de negocio (scans, licensing, manifest, reports, qrpdf, pdf_writer, pod…)
+  models/            # enums y structs de dominio
+  schemas/           # DTOs Serde y validadores
+  core/              # config, seguridad (JWT/bcrypt), cache (Redis + memoria), geo
+  db/                # DbPool/DbTx dual Postgres+SQLite, schema.rs (auto-create) e init_db.rs (seed + refresh)
 ```
 
 ### Flujo de una petición móvil

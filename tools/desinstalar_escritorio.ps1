@@ -40,7 +40,7 @@ if (-not $Silencioso) {
 }
 
 # --- 1. cerrar la aplicacion (y su backend) -----------------------------
-$proc = Get-Process RutaScan -ErrorAction SilentlyContinue
+$proc = Get-Process rutiva-desktop,rutiva-backend,RutaScan -ErrorAction SilentlyContinue
 if ($proc) {
   $proc | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2

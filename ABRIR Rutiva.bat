@@ -3,12 +3,12 @@ setlocal EnableExtensions
 title Rutiva - NO CIERRES ESTA VENTANA
 cd /d "%~dp0"
 set "ROOT=%~dp0"
-set "PY=%ROOT%.venv\Scripts\python.exe"
-if not exist "%PY%" set "PY=python"
+set "BIN=%ROOT%backend\target\release\rutiva-backend.exe"
+if not exist "%BIN%" set "BIN=%ROOT%backend\target\debug\rutiva-backend.exe"
 
 echo.
 echo   ==========================================================
-echo      Rutiva  -  Sistema de rastreo de carga
+echo      Rutiva  -  Sistema de rastreo de carga (Rust)
 echo   ==========================================================
 echo.
 
@@ -23,11 +23,22 @@ if not exist "%ROOT%web\index.html" (
   echo.
 )
 
+REM Si el backend Rust todavia no esta compilado, compilarlo una vez
+if not exist "%BIN%" (
+  echo   Compilando el servidor Rust por primera vez...
+  echo.
+  pushd "%ROOT%backend"
+  cargo build --release
+  popd
+  set "BIN=%ROOT%backend\target\release\rutiva-backend.exe"
+  echo.
+)
+
 REM Si ya esta corriendo, solo abre el navegador
 powershell -NoProfile -Command "try{ (Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 2) | Out-Null; exit 0 }catch{ exit 1 }"
 if "%errorlevel%"=="0" goto ya_corre
 
-echo   Iniciando el servidor... (tarda unos segundos)
+echo   Iniciando el servidor Rust...
 echo   El navegador se va a abrir solo cuando este listo.
 echo.
 
@@ -35,22 +46,22 @@ REM Abre el navegador en cuanto el servidor responda
 start "" /min powershell -NoProfile -Command "for($i=0;$i -lt 90;$i++){ Start-Sleep -Seconds 1; try{ $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 2; if($r.status -eq 'ok'){ Start-Process 'http://127.0.0.1:8000/app/'; break } } catch {} }"
 
 cd /d "%ROOT%backend"
-set "DATABASE_URL=sqlite+pysqlite:///./rutascan_demo.db"
+set "DATABASE_URL=sqlite://./rutascan_demo.db"
 set "SEED_DEMO_DATA=true"
 set "DEMO_AUTO_REFRESH=true"
 set "WEB_DIR=%ROOT%web"
+set "LANDING_DIR=%ROOT%landing"
 set "UPLOAD_DIR=%ROOT%uploads"
-set "PYTHONPATH=%ROOT%backend"
-REM Solo localhost por defecto. Para usar el celular en la misma red WiFi,
-REM ejecute "PREPARAR CELULAR.bat" (deja RUTASCAN_BIND=0.0.0.0).
 if not defined RUTASCAN_BIND set "RUTASCAN_BIND=127.0.0.1"
+set "HOST=%RUTASCAN_BIND%"
+set "PORT=8000"
 
 echo   ----------------------------------------------------------
 echo    PARA CERRAR Rutiva: cierra esta ventana negra.
 echo   ----------------------------------------------------------
 echo.
 
-"%PY%" -m uvicorn app.main:app --host %RUTASCAN_BIND% --port 8000
+"%BIN%"
 
 echo.
 echo   El servidor se ha detenido.

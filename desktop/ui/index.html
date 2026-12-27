@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rutiva</title>
+    <style>
+      html, body {
+        height: 100%;
+        margin: 0;
+        background: #09090b;
+        color: #f4f4f5;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .box {
+        text-align: center;
+        max-width: 640px;
+        padding: 32px;
+        line-height: 1.55;
+      }
+      .logo {
+        font-size: 48px;
+        font-weight: 800;
+        letter-spacing: -1px;
+      }
+      .logo span { color: #ef4444; }
+      .sub { margin-top: 12px; color: #a1a1aa; font-size: 14px; }
+      .spin {
+        margin: 28px auto 0;
+        width: 40px;
+        height: 40px;
+        border: 4px solid #27272a;
+        border-top-color: #dc2626;
+        border-radius: 50%;
+        animation: s 1s linear infinite;
+      }
+      @keyframes s { to { transform: rotate(360deg); } }
+      .missing {
+        display: none;
+        text-align: left;
+      }
+      .missing h1 { font-size: 22px; margin: 0 0 8px; }
+      .missing h1 span { color: #ef4444; }
+      .missing p, .missing ul { color: #d4d4d8; font-size: 14px; }
+      .missing code {
+        background: #27272a;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loading" class="box">
+      <div class="logo">Ruti<span>va</span></div>
+      <div class="sub">Iniciando el sistema...</div>
+      <div class="spin"></div>
+    </div>
+    <div id="missing" class="box missing">
+      <h1>Ruti<span>va</span> — no encontré el servidor</h1>
+      <p>
+        La aplicación necesita el binario del backend compilado en Rust
+        (<code>rutiva-backend</code>) dentro de la carpeta del proyecto.
+      </p>
+      <ul>
+        <li>Ejecute <code>INSTALAR Rutiva.bat</code> o compile el backend con <code>cargo build --release</code> en <code>backend/</code>.</li>
+        <li>O indique la carpeta del proyecto mediante la variable de entorno <code>RUTASCAN_PROJECT</code>.</li>
+      </ul>
+      <p>Buscado en:<br /><code id="searched-path"></code></p>
+    </div>
+    <div id="failed" class="box missing">
+      <h1>Ruti<span>va</span> — error al iniciar el servidor</h1>
+      <p id="failed-msg"></p>
+      <p>Cierre esta ventana y vuelva a abrir la aplicación, o verifique que el puerto <code>8000</code> esté libre.</p>
+    </div>
+    <script>
+      window.__rutivaApplyState = function (state) {
+        if (!state || !state.status) return;
+        if (state.status === 'missing') {
+          document.getElementById('loading').style.display = 'none';
+          document.getElementById('failed').style.display = 'none';
+          document.getElementById('missing').style.display = 'block';
+          document.getElementById('searched-path').textContent = state.searched || '';
+        } else if (state.status === 'failed') {
+          document.getElementById('loading').style.display = 'none';
+          document.getElementById('missing').style.display = 'none';
+          document.getElementById('failed').style.display = 'block';
+          document.getElementById('failed-msg').textContent = state.message || 'Error desconocido.';
+        }
+      };
+
+      (function syncInitialState() {
+        var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+        if (!invoke) return;
+        invoke('get_startup_state')
+          .then(function (state) {
+            window.__rutivaApplyState(state);
+          })
+          .catch(function () {});
+      })();
+    </script>
+  </body>
+</html>

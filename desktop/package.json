@@ -1,17 +1,17 @@
 {
-  "name": "rutascan",
-  "productName": "RutaScan",
-  "version": "1.0.0",
-  "description": "Rutiva - Panel de control de rastreo de carga",
-  "main": "main.js",
+  "name": "rutiva-desktop",
+  "productName": "Rutiva",
+  "version": "1.0.2",
+  "description": "Rutiva - Panel de control de rastreo de carga (Tauri v2 / Rust)",
   "author": "Rutiva",
   "license": "AGPL-3.0-only",
+  "private": true,
   "scripts": {
-    "start": "electron .",
-    "pack": "electron-packager . RutaScan --platform=win32 --arch=x64 --out=dist --icon=build/icon.ico --overwrite"
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "pack": "tauri build"
   },
   "devDependencies": {
-    "@electron/packager": "^18.4.4",
-    "electron": "^41.7.1"
+    "@tauri-apps/cli": "^2.5.0"
   }
 }

@@ -1,29 +1,22 @@
 # Rutiva - despliegue gratis en Render (https://render.com)
 # ---------------------------------------------------------------------------
-# Uso: Render Dashboard -> "New +" -> "Blueprint" -> elegir este repositorio.
+# Backend compilado en Rust (Axum + SQLx + Tokio) mediante Dockerfile multi-stage.
 # Render lee este archivo y crea el servicio web automaticamente. Solo pedira
 # tres valores en pantalla:
 #   - DATABASE_URL      : la cadena de conexion de Supabase (Session pooler)
 #   - PLATFORM_API_KEY  : la clave de plataforma (ver CLAVES.txt)
 #   - REDIS_URL         : la URL interna del Key Value de Render (redis://...)
-#
-# El panel web ya viene compilado en ./web (WEB_DIR=../web), asi el build en la
-# nube no depende de Node.js. Guia paso a paso: docs/DESPLIEGUE-NUBE.md
 services:
   - type: web
     name: rutascan
-    runtime: python
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
     plan: free
-    # Virginia (us-east-1): la region mas cercana a Venezuela y la misma de
-    # Supabase, para que el panel responda rapido.
     region: virginia
     branch: main
-    buildCommand: pip install -r backend/requirements.txt
-    startCommand: cd backend && python -m scripts.init_db && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.7"
       - key: ENVIRONMENT
         value: production
       - key: SECRET_KEY
@@ -33,19 +26,16 @@ services:
       - key: DATABASE_URL
         sync: false          # pegar la URI de Supabase (Session pooler)
       - key: REDIS_URL
-        # Key Value interno de Render (redis://red-...:6379). Sin esto la app
-        # usa memoria volatil: los limites de login y las revocaciones se
-        # pierden al reiniciar.
         sync: false
       - key: SEED_DEMO_DATA
         value: "true"
       - key: DEMO_READ_ONLY
-        # Las credenciales de la demo son públicas: sin esto, cualquiera puede
-        # entrar como ADMIN y borrar los datos que verá el siguiente prospecto.
         value: "true"
       - key: DEMO_AUTO_REFRESH
-        # Mueve las fechas de la demo a "hoy" en cada arranque: el prospecto
-        # nunca debe ver la semana en cero ni una licencia vencida.
         value: "true"
       - key: WEB_DIR
-        value: ../web
+        value: /app/web
+      - key: LANDING_DIR
+        value: /app/landing
+      - key: UPLOAD_DIR
+        value: /app/uploads

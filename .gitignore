@@ -62,7 +62,11 @@ dist/
 #   cd dashboard && npm run build:web && git add web && git commit
 # dashboard/dist/ sigue ignorado.
 
-# --- Desktop app (Electron) -------------------------------------------
+# --- Rust / Cargo ------------------------------------------------------
+backend/target/
+desktop/src-tauri/target/
+
+# --- Desktop app (Tauri) ----------------------------------------------
 desktop/node_modules/
 desktop/dist/
 desktop/out/

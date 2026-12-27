@@ -7,7 +7,7 @@
 
   Uso:
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\instalar_escritorio.ps1
-    ... -Recompilar   (vuelve a empaquetar la app con electron-packager)
+    ... -Recompilar   (vuelve a compilar el backend y la app de escritorio en Rust/Tauri v2)
 
   Es idempotente: se puede ejecutar las veces que haga falta para reparar.
 #>
@@ -28,44 +28,35 @@ Write-Host "  ============================================================" -For
 Write-Host "     Rutiva  -  instalador de la app de escritorio" -ForegroundColor Cyan
 Write-Host "  ============================================================" -ForegroundColor Cyan
 
-$exe = Join-Path $InstallDir 'RutaScan.exe'
+$exe = Join-Path $InstallDir 'rutiva-desktop.exe'
+$backendExe = Join-Path $InstallDir 'rutiva-backend.exe'
 $icon = Join-Path $Project 'desktop\build\icon.ico'
-$built = Join-Path $Project 'desktop\dist\RutaScan-win32-x64'
+$builtDesktop = Join-Path $Project 'desktop\src-tauri\target\release\rutiva-desktop.exe'
+$builtBackend = Join-Path $Project 'backend\target\release\rutiva-backend.exe'
 
-# --- 1. app empaquetada ---------------------------------------------------
+# --- 1. app empaquetada (Rust / Tauri v2) ---------------------------------
 Step "Aplicacion instalada"
-if ($Recompilar -or -not (Test-Path $exe)) {
-  Info "Empaquetando la app (puede tardar un minuto)..."
-  Push-Location (Join-Path $Project 'desktop')
-  try {
-    if (-not (Test-Path 'node_modules')) { & npm.cmd install | Out-Null }
-    & npm.cmd run pack | Out-Null
-  } finally { Pop-Location }
+if ($Recompilar -or -not (Test-Path $exe) -or -not (Test-Path $backendExe)) {
+  Info "Compilando el backend y la app de escritorio en Rust..."
+  Push-Location (Join-Path $Project 'backend')
+  try { & cargo build --release } finally { Pop-Location }
+  Push-Location (Join-Path $Project 'desktop\src-tauri')
+  try { & cargo build --release } finally { Pop-Location }
 
-  if (-not (Test-Path (Join-Path $built 'RutaScan.exe'))) {
-    throw "No se pudo empaquetar la app: falta $built\RutaScan.exe"
+  if (-not (Test-Path $builtDesktop)) {
+    throw "No se pudo compilar la app de escritorio: falta $builtDesktop"
   }
+  if (-not (Test-Path $builtBackend)) {
+    throw "No se pudo compilar el backend Rust: falta $builtBackend"
+  }
+  Get-Process rutiva-desktop,rutiva-backend -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep -Seconds 1
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-  Copy-Item (Join-Path $built '*') $InstallDir -Recurse -Force
-  Ok "app copiada a $InstallDir"
+  Copy-Item $builtDesktop $exe -Force
+  Copy-Item $builtBackend $backendExe -Force
+  Ok "binarios Rust copiados a $InstallDir"
 } else {
-  # refresca el codigo de la app (main.js) sin volver a empaquetar
-  $srcApp = Join-Path $built 'resources\app'
-  $dstApp = Join-Path $InstallDir 'resources\app'
-  if (Test-Path $srcApp) {
-    Copy-Item (Join-Path $srcApp '*') $dstApp -Recurse -Force
-    Ok "codigo de la app actualizado"
-  }
-  # refresca el ejecutable (trae el icono incrustado) si el paquete es mas nuevo
-  $srcExe = Join-Path $built 'RutaScan.exe'
-  $dstExe = Join-Path $InstallDir 'RutaScan.exe'
-  if ((Test-Path $srcExe) -and (Test-Path $dstExe) -and
-      ((Get-Item $srcExe).LastWriteTime -gt (Get-Item $dstExe).LastWriteTime)) {
-    Get-Process RutaScan -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Seconds 1
-    Copy-Item $srcExe $dstExe -Force
-    Ok "ejecutable actualizado (icono incrustado)"
-  }
+  Ok "aplicacion ya instalada en $InstallDir"
 }
 
 # --- 2. icono ------------------------------------------------------------
@@ -81,7 +72,7 @@ if (Test-Path $icon) {
 Step "Ubicacion del proyecto"
 $cfgDir = Join-Path $env:LOCALAPPDATA 'RutaScan'
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
-Set-Content -Path (Join-Path $cfgDir 'project.txt') -Value $Project -Encoding ASCII
+Set-Content -Path (Join-Path $cfgDir 'project.txt') -Value $Project -Encoding UTF8
 Ok "guardada la carpeta del proyecto en $cfgDir\project.txt"
 
 # --- 4. accesos directos -------------------------------------------------
@@ -119,9 +110,9 @@ New-Item -Path $key -Force | Out-Null
 $sizeKb = [int](((Get-ChildItem $InstallDir -Recurse -File -ErrorAction SilentlyContinue |
   Measure-Object Length -Sum).Sum) / 1KB)
 Set-ItemProperty -Path $key -Name 'DisplayName'     -Value 'Rutiva'
-Set-ItemProperty -Path $key -Name 'DisplayVersion'  -Value '1.0.0'
+Set-ItemProperty -Path $key -Name 'DisplayVersion'  -Value '1.0.2'
 Set-ItemProperty -Path $key -Name 'Publisher'       -Value 'Rutiva'
-Set-ItemProperty -Path $key -Name 'DisplayIcon'     -Value "$InstallDir\RutaScan.exe,0"
+Set-ItemProperty -Path $key -Name 'DisplayIcon'     -Value "$InstallDir\rutiva-desktop.exe,0"
 Set-ItemProperty -Path $key -Name 'InstallLocation' -Value $InstallDir
 Set-ItemProperty -Path $key -Name 'UninstallString' -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstaller`""
 Set-ItemProperty -Path $key -Name 'EstimatedSize'   -Value $sizeKb -Type DWord

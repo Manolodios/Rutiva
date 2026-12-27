@@ -5,14 +5,14 @@
 [![Demostración en vivo](https://img.shields.io/badge/demo-en%20vivo-brightgreen.svg)](https://rutascan.onrender.com/app/)
 
 SaaS B2B de rastreo de carga con **licenciamiento anti-piratería** y operación
-**offline-first**: dashboard web para administración, backend FastAPI y app
-Flutter para conductores/bodega.
+**offline-first**: dashboard web para administración, backend en **Rust (Axum + SQLx + Tokio)**,
+app de escritorio **Tauri v2** y app Flutter para conductores/bodega.
 
 | Módulo | Tecnología | Carpeta |
 | ------ | ---------- | ------- |
-| API + licencias | Python 3.11+ · FastAPI · SQLAlchemy 2 · Pydantic v2 · PostgreSQL | `backend/` |
+| API + licencias | Rust (Edition 2024) · Axum 0.8 · SQLx 0.8 · Tokio · PostgreSQL / SQLite | `backend/` |
 | Panel web | React 19 + Vite + Tailwind v4 + shadcn/ui | `dashboard/` |
-| Programa Windows | Electron (ventana propia, arranca el backend) | `desktop/` |
+| Programa escritorio | Tauri v2 (Rust, ventana propia, arranca el backend) | `desktop/` |
 | App móvil | Flutter (Android) — QR, GPS, cola offline, firma/foto | `mobile/` |
 | Orquestación | Docker Compose (Postgres 16 + Redis 7 + API) | raíz |
 
@@ -177,28 +177,28 @@ WhatsApp en el generador.
 
 ## Desarrollo local (sin Docker)
 
-Backend (Python 3.11+; se probó también en 3.12–3.14):
+Backend (Rust 1.85+ / Cargo):
 
 ```bash
-python -m venv .venv
-# Windows:  .venv\Scripts\activate      Linux/macOS:  source .venv/bin/activate
-pip install -r backend/requirements.txt
-
 cd backend
-# apunte DATABASE_URL a un Postgres o use el compose solo para db/redis:
+# apunte DATABASE_URL a un Postgres, SQLite (`sqlite://./rutascan_demo.db`), o use compose para db/redis:
 #   docker compose up -d db redis
-uvicorn app.main:app --reload --port 8000
+cargo run
 ```
 
-> Sin PostgreSQL, `database` en `/health` seguirá `down`; los tests y el smoke
-> test no lo necesitan (usan SQLite en memoria).
+> Sin PostgreSQL, puede usar `DATABASE_URL=sqlite://./rutascan_demo.db`; los tests
+> usan SQLite en memoria automáticamente.
 
-Pruebas:
+Pruebas y lints:
 
 ```bash
 # desde backend/
-python -m pytest -q                      # 73 pruebas unitarias/integración
-PYTHONPATH=. python -m scripts.smoke_test  # E2E con TestClient (SQLite)
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
+
+# desde desktop/src-tauri/
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
 App móvil: ver `mobile/README.md`. En este PC ya quedó instalado el toolchain

@@ -54,14 +54,23 @@ function Test-Backend {
 $healthy = Test-Backend
 if (-not $healthy) {
   Info "El servidor Rutiva no estaba encendido. Encendiendolo..."
-  $py = Join-Path $root '.venv\Scripts\python.exe'
-  if (-not (Test-Path $py)) { $py = 'python' }
+  $bin = Join-Path $root 'backend\target\release\rutiva-backend.exe'
+  if (-not (Test-Path $bin)) { $bin = Join-Path $root 'backend\target\debug\rutiva-backend.exe' }
+  if (-not (Test-Path $bin)) {
+    Push-Location (Join-Path $root 'backend')
+    try { & cargo build --release } finally { Pop-Location }
+    $bin = Join-Path $root 'backend\target\release\rutiva-backend.exe'
+  }
   $backend = Join-Path $root 'backend'
-  $env:DATABASE_URL = 'sqlite+pysqlite:///./rutascan_demo.db'
+  $env:DATABASE_URL = 'sqlite://./rutascan_demo.db'
   $env:SEED_DEMO_DATA = 'true'
+  $env:DEMO_AUTO_REFRESH = 'true'
   $env:WEB_DIR = Join-Path $root 'web'
-  Start-Process -FilePath $py `
-    -ArgumentList '-m', 'uvicorn', 'app.main:app', '--host', '0.0.0.0', '--port', '8000' `
+  $env:LANDING_DIR = Join-Path $root 'landing'
+  $env:UPLOAD_DIR = Join-Path $root 'uploads'
+  $env:HOST = '0.0.0.0'
+  $env:PORT = '8000'
+  Start-Process -FilePath $bin `
     -WorkingDirectory $backend -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $cfDir 'backend.log') `
     -RedirectStandardError  (Join-Path $cfDir 'backend.err.log')

@@ -1,30 +1,40 @@
-FROM python:3.11-slim
+# Multi-stage Rust build for Rutiva backend (context: repository root)
+FROM rust:1-bookworm AS builder
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /build
+
+COPY backend/Cargo.toml backend/Cargo.lock* ./backend/
+COPY backend/src ./backend/src
+
+WORKDIR /build/backend
+RUN cargo build --release --locked
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --create-home rutiva
 
 WORKDIR /app
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq5 curl \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /build/backend/target/release/rutiva-backend /app/rutiva-backend
+COPY web /app/web
+COPY landing /app/landing
+COPY uploads /app/uploads
+RUN chown -R rutiva:rutiva /app/uploads
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+USER rutiva
 
-COPY app ./app
-COPY scripts ./scripts
-COPY tests ./tests
-
-RUN mkdir -p /app/uploads
+ENV HOST=0.0.0.0 \
+    PORT=8000 \
+    WEB_DIR=/app/web \
+    LANDING_DIR=/app/landing \
+    UPLOAD_DIR=/app/uploads
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
-    CMD curl -fsS http://localhost:8000/health || exit 1
+    CMD curl -fsS "http://localhost:${PORT:-8000}/health" || exit 1
 
-# Creates tables + seeds demo data (idempotent), then serves the API.
-# The web panel is not baked into the image: run `npm run build:web` in
-# dashboard/ and mount <project>/web (WEB_DIR) to serve it at "/".
-CMD ["sh", "-c", "python -m scripts.init_db && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["/app/rutiva-backend"]
