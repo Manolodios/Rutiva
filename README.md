@@ -37,28 +37,6 @@ Rutiva conecta la oficina con el transporte y la entrega:
   <img src="docs/capturas/05-reportes.png" alt="Reportes" width="448">
 </div>
 
-## Una operación completa
-
-```mermaid
-flowchart LR
-    A[Planificar ruta] --> B[Despachar camión]
-    B --> C{¿Hay señal?}
-    C -->|Sí| D[Escaneo inmediato]
-    C -->|No| E[Cola offline]
-    E --> F[Reconecta]
-    F --> D
-    D --> G[Prueba de entrega]
-    G --> H[Panel + reportes]
-```
-
-| Módulo | Tecnologías | Resultado |
-| :--- | :--- | :--- |
-| API y licencias | Rust 2024 · Axum · SQLx · Tokio · PostgreSQL / SQLite | Servicios de autenticación, sincronización, licencias y reportes |
-| Panel web | React 19 · Vite · Tailwind · shadcn/ui | Operación, mapa, rutas, usuarios y reportes |
-| App móvil | Flutter · Android | QR, GPS, evidencia, offline-first y sincronización |
-| App de escritorio | Tauri v2 · Rust | Ventana nativa que inicia y controla el backend |
-| Despliegue | Docker · Redis · Render · Supabase | Entorno local y demo publicada |
-
 ## Capturas del producto
 
 | Inicio de sesión | Panel de operación |
@@ -105,61 +83,6 @@ Licencia demo: `RUTA-4F7Q-2MX9-BN38`.
 
 La demo pública es de solo lectura. Sus datos se refrescan automáticamente y no
 afectan las cuentas reales.
-
-## Inicio rápido
-
-### Con Docker
-
-```bash
-cp .env.example .env
-# Cambia SECRET_KEY y las claves sensibles antes de iniciar
-docker compose up --build
-```
-
-| Servicio | Dirección |
-| :--- | :--- |
-| Sitio / landing | http://localhost:8000/ |
-| Panel web | http://localhost:8000/app/ |
-| Documentación OpenAPI | http://localhost:8000/docs |
-| Estado del backend | http://localhost:8000/health |
-
-### Backend Rust
-
-```bash
-cd backend
-export DATABASE_URL='sqlite://./rutascan_demo.db'
-cargo run
-```
-
-Para PostgreSQL y Redis, puedes usar los servicios de `docker-compose.yml`.
-Los tests usan SQLite en memoria automáticamente.
-
-### Panel web
-
-```bash
-cd dashboard
-npm install
-npm run dev
-```
-
-Abre http://localhost:5173. El panel se conecta al backend de
-http://localhost:8000.
-
-### Aplicación móvil
-
-```bash
-cd mobile
-flutter pub get
-flutter run --dart-define=API_BASE_URL=http://192.168.1.50:8000
-```
-
-La dirección del servidor también puede cambiarse desde la app. Consulta
-[mobile/README.md](mobile/README.md) para toolchain, firma y generación del APK.
-
-### Aplicación de Windows
-
-Ejecuta `INSTALAR Rutiva.bat` para crear el acceso directo. Consulta
-[desktop/README.md](desktop/README.md) para compilación y empaquetado.
 
 ## Arquitectura
 
