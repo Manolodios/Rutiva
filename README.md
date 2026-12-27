@@ -5,10 +5,12 @@
 **Control de carga y entregas para distribuidoras que siguen operando, incluso sin señal.**
 
 [![CI](https://github.com/Manolodios/rutascan/actions/workflows/ci.yml/badge.svg)](https://github.com/Manolodios/rutascan/actions/workflows/ci.yml)
+[![Windows](https://img.shields.io/badge/Windows-Rutiva--Setup.exe-0078D4?logo=windows&logoColor=white)](https://github.com/Manolodios/rutascan/releases/latest/download/Rutiva-Setup.exe)
 [![Licencia](https://img.shields.io/badge/licencia-AGPL--3.0-blue.svg)](LICENSE)
 [![Demo](https://img.shields.io/badge/demo-en%20línea-brightgreen.svg)](https://rutascan.onrender.com/app/)
 [![Android](https://img.shields.io/badge/android-7%2B-3DDC84.svg?logo=android&logoColor=white)](mobile/README.md)
 
+**[Descargar para Windows (.exe)](https://github.com/Manolodios/rutascan/releases/latest/download/Rutiva-Setup.exe)** ·
 **[Abrir demo](https://rutascan.onrender.com/app/)** ·
 **[Sitio comercial](https://rutascan.onrender.com)** ·
 **[Guía de demostración](docs/GUION-DEMO.md)** ·
@@ -61,6 +63,7 @@ La demostración está publicada las 24 horas y no depende de un equipo local.
 
 | Recurso | Acceso |
 | :--- | :--- |
+| Instalador para Windows (`.exe`) | https://github.com/Manolodios/rutascan/releases/latest/download/Rutiva-Setup.exe |
 | Sitio comercial | https://rutascan.onrender.com |
 | Panel web | https://rutascan.onrender.com/app/ |
 | APK universal para Android | https://rutascan.onrender.com/uploads/RutaScan-Celular.apk |
