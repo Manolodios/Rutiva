@@ -63,19 +63,18 @@
     <div id="missing" class="box missing">
       <h1>Ruti<span>va</span> — no encontré el servidor</h1>
       <p>
-        La aplicación necesita el binario del backend compilado en Rust
-        (<code>rutiva-backend</code>) dentro de la carpeta del proyecto.
+        Falta el componente local <code>rutiva-backend</code> para iniciar la aplicación.
       </p>
       <ul>
-        <li>Ejecute <code>INSTALAR Rutiva.bat</code> o compile el backend con <code>cargo build --release</code> en <code>backend/</code>.</li>
-        <li>O indique la carpeta del proyecto mediante la variable de entorno <code>RUTASCAN_PROJECT</code>.</li>
+        <li>Vuelva a ejecutar el instalador <code>Rutiva-Setup.exe</code> para reparar la instalación.</li>
+        <li>Si trabaja desde el repositorio, compile el backend con <code>cargo build --release</code> en <code>backend/</code> o defina <code>RUTASCAN_PROJECT</code>.</li>
       </ul>
       <p>Buscado en:<br /><code id="searched-path"></code></p>
     </div>
     <div id="failed" class="box missing">
-      <h1>Ruti<span>va</span> — error al iniciar el servidor</h1>
+      <h1>Ruti<span>va</span> — no se pudo iniciar</h1>
       <p id="failed-msg"></p>
-      <p>Cierre esta ventana y vuelva a abrir la aplicación, o verifique que el puerto <code>8000</code> esté libre.</p>
+      <p>Cierre esta ventana y vuelva a abrir Rutiva. Si el problema continúa, reinicie el equipo o verifique que el puerto <code>8000</code> esté libre.</p>
     </div>
     <script>
       window.__rutivaApplyState = function (state) {

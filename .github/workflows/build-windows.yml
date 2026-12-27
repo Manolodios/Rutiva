@@ -1,0 +1,174 @@
+name: Compilar instalador Windows (Rutiva-Setup.exe)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_release:
+        description: "Opcional: tag de Release donde adjuntar Rutiva-Setup.exe (ej. v1.0.2)"
+        required: false
+        default: ""
+        type: string
+  push:
+    tags:
+      - "v*"
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - "desktop/**"
+      - "web/**"
+      - "landing/**"
+      - ".github/workflows/build-windows.yml"
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows · Tauri v2 (NSIS)
+    runs-on: windows-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de compilación Rust (backend)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend -> target
+          key: backend-win
+
+      - name: Caché de compilación Rust (desktop)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+          key: desktop-win
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compilar backend (Rust --release --locked)
+        working-directory: backend
+        run: cargo build --release --locked
+
+      - name: Preparar sidecar y verificar recursos
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $triple = (rustc -vV | Select-String '^host:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+          Write-Host "Target triple detectado: $triple"
+
+          $backendBin = "backend/target/release/rutiva-backend.exe"
+          if (-not (Test-Path $backendBin)) {
+            throw "No se encontró el binario compilado: $backendBin"
+          }
+
+          $binDir = "desktop/src-tauri/binaries"
+          New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+          $sidecarPath = Join-Path $binDir "rutiva-backend-$triple.exe"
+          Copy-Item -Path $backendBin -Destination $sidecarPath -Force
+
+          # Evita que Tauri reutilice un sidecar cacheado de una compilación anterior
+          $cachedSidecar = "desktop/src-tauri/target/release/rutiva-backend.exe"
+          if (Test-Path $cachedSidecar) {
+            Remove-Item -Path $cachedSidecar -Force
+          }
+
+          foreach ($dir in @("web", "landing")) {
+            $index = Join-Path $dir "index.html"
+            if (-not (Test-Path $index)) {
+              throw "Falta recurso requerido: $index"
+            }
+          }
+
+          Write-Host "Sidecar listo en: $sidecarPath"
+          Get-ChildItem $binDir | Format-Table Name, Length
+
+      - name: Instalar dependencias de escritorio (Tauri CLI)
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Compilar instalador Tauri (NSIS)
+        working-directory: desktop
+        run: npx tauri build --bundles nsis --ci
+
+      - name: Preparar Rutiva-Setup.exe y checksum SHA-256
+        id: installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nsisDir = "desktop/src-tauri/target/release/bundle/nsis"
+          $setup = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+
+          if (-not $setup) {
+            Write-Host "Contenido de $($nsisDir):"
+            Get-ChildItem -Path $nsisDir -ErrorAction SilentlyContinue | Format-Table Name, Length
+            throw "No se encontró ningún instalador NSIS (*-setup.exe) en $nsisDir"
+          }
+
+          New-Item -ItemType Directory -Force -Path "release-out" | Out-Null
+          $outExe = "release-out/Rutiva-Setup.exe"
+          Copy-Item -Path $setup.FullName -Destination $outExe -Force
+
+          $sizeMb = [Math]::Round($setup.Length / 1MB, 2)
+          $hash = (Get-FileHash -Path $outExe -Algorithm SHA256).Hash
+          "$hash  Rutiva-Setup.exe" | Set-Content -Path "release-out/Rutiva-Setup.exe.sha256" -Encoding ASCII
+
+          "size_mb=$sizeMb" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+          "source_name=$($setup.Name)" >> $env:GITHUB_OUTPUT
+
+          Write-Host "Instalador generado: $($setup.Name) -> $outExe ($sizeMb MB)"
+          Write-Host "SHA-256: $hash"
+
+      - name: Subir artefacto Rutiva-Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rutiva-Setup-Windows
+          path: |
+            release-out/Rutiva-Setup.exe
+            release-out/Rutiva-Setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar Release en GitHub (tags v* o tag_release manual)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag_release != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag_release != '' && inputs.tag_release || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release-out/Rutiva-Setup.exe
+            release-out/Rutiva-Setup.exe.sha256
+
+      - name: Resumen de descarga
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag_release != '' && inputs.tag_release || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || '') }}"
+          $lines = @(
+            "## Rutiva-Setup.exe listo para descargar",
+            "",
+            "- **Archivo:** ``Rutiva-Setup.exe`` (${{ steps.installer.outputs.size_mb }} MB)",
+            "- **Origen:** ``${{ steps.installer.outputs.source_name }}``",
+            "- **SHA-256:** ``${{ steps.installer.outputs.sha256 }}``",
+            "",
+            "### Cómo descargarlo",
+            "1. Baja a la sección **Artifacts** en esta misma página.",
+            "2. Haz clic en **Rutiva-Setup-Windows** para bajar el ZIP.",
+            "3. Descomprime y ejecuta **Rutiva-Setup.exe**."
+          )
+          if ($tag) {
+            $lines += ""
+            $lines += "También se publicó en la Release **$tag**: https://github.com/${{ github.repository }}/releases/tag/$tag"
+          }
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

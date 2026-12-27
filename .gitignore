@@ -65,6 +65,7 @@ dist/
 # --- Rust / Cargo ------------------------------------------------------
 backend/target/
 desktop/src-tauri/target/
+desktop/src-tauri/binaries/
 
 # --- Desktop app (Tauri) ----------------------------------------------
 desktop/node_modules/
