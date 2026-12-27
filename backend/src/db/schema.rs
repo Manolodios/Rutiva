@@ -431,16 +431,43 @@ const SQLITE_DDL: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS ix_revoked_tokens_expires_at ON revoked_tokens (expires_at)",
 ];
 
+fn extract_ddl_object_name(stmt: &str) -> Option<&str> {
+    let rest = stmt
+        .strip_prefix("CREATE TABLE IF NOT EXISTS ")
+        .or_else(|| stmt.strip_prefix("CREATE UNIQUE INDEX IF NOT EXISTS "))
+        .or_else(|| stmt.strip_prefix("CREATE INDEX IF NOT EXISTS "))?;
+    rest.split_whitespace().next()
+}
+
 pub async fn create_tables(db: &DbPool) -> Result<(), sqlx::Error> {
-    let stmts = if db.is_postgres() {
-        POSTGRES_DDL
+    if db.is_postgres() {
+        for stmt in POSTGRES_DDL {
+            if let Some(obj_name) = extract_ddl_object_name(stmt) {
+                let row = db
+                    .fetch_one(
+                        "SELECT to_regclass($1) IS NOT NULL AS obj_exists",
+                        &[crate::db::DbParam::Text(obj_name.to_string())],
+                    )
+                    .await?;
+                if row.get_bool("obj_exists") {
+                    continue;
+                }
+            }
+            if let Err(err) = db.execute(stmt, &[]).await {
+                let msg = err.to_string();
+                if stmt.contains(" INDEX ") && msg.contains("must be owner of table") {
+                    tracing::warn!(
+                        "Skipping index creation (non-owner DB role): {msg}"
+                    );
+                    continue;
+                }
+                return Err(err);
+            }
+        }
     } else {
-        SQLITE_DDL
-    };
-    for stmt in stmts {
-        db.execute(stmt, &[]).await?;
-    }
-    if !db.is_postgres() {
+        for stmt in SQLITE_DDL {
+            db.execute(stmt, &[]).await?;
+        }
         migrate_legacy_sqlite_formats(db).await?;
     }
     tracing::info!("Tables ensured (12 tables).");
