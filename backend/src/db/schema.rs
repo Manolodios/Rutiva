@@ -479,6 +479,20 @@ pub async fn create_tables(db: &DbPool) -> Result<(), sqlx::Error> {
 /// 1. 32-char unhyphenated hex UUIDs -> canonical 36-char hyphenated lowercase UUIDs.
 /// 2. Space-separated UTC timestamps (`YYYY-MM-DD HH:MM:SS...`) -> RFC3339 (`T...Z`).
 async fn migrate_legacy_sqlite_formats(db: &DbPool) -> Result<(), sqlx::Error> {
+    const SQLITE_SCHEMA_VERSION: i64 = 1;
+
+    let DbPool::Sqlite(pool) = db else {
+        return Ok(());
+    };
+
+    let current_version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(pool)
+        .await
+        .unwrap_or(0);
+    if current_version >= SQLITE_SCHEMA_VERSION {
+        return Ok(());
+    }
+
     let uuid_cols: &[(&str, &[&str])] = &[
         ("companies", &["id"]),
         ("products", &["id", "company_id"]),
@@ -558,14 +572,20 @@ async fn migrate_legacy_sqlite_formats(db: &DbPool) -> Result<(), sqlx::Error> {
     }
 
     if !has_legacy {
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM companies")
+            .fetch_one(pool)
+            .await
+            .unwrap_or(0);
+        if count > 0 {
+            let _ = sqlx::query(&format!("PRAGMA user_version = {SQLITE_SCHEMA_VERSION}"))
+                .execute(pool)
+                .await;
+        }
         return Ok(());
     }
 
     tracing::info!("Migrating legacy Python/SQLAlchemy SQLite UUID and timestamp formats...");
     // SQLite requires PRAGMA foreign_keys = OFF outside a transaction to update PK/FKs together.
-    let DbPool::Sqlite(pool) = db else {
-        return Ok(());
-    };
     let mut conn = pool.acquire().await?;
     sqlx::query("PRAGMA foreign_keys = OFF").execute(&mut *conn).await?;
 
@@ -607,6 +627,10 @@ async fn migrate_legacy_sqlite_formats(db: &DbPool) -> Result<(), sqlx::Error> {
 
     if migration_res.is_err() {
         let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
+    } else {
+        let _ = sqlx::query(&format!("PRAGMA user_version = {SQLITE_SCHEMA_VERSION}"))
+            .execute(&mut *conn)
+            .await;
     }
     let _ = sqlx::query("PRAGMA foreign_keys = ON").execute(&mut *conn).await;
     migration_res

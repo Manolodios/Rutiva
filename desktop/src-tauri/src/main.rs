@@ -160,10 +160,10 @@ fn main() {
                     }
                 }
 
-                // Poll /health for up to 75 seconds (150 x 500ms)
+                // Poll /health for up to 75 seconds (750 x 100ms)
                 let mut healthy = already_up;
                 if !healthy {
-                    for _ in 0..150 {
+                    for _ in 0..750 {
                         if health_check() {
                             healthy = true;
                             break;
@@ -179,7 +179,7 @@ fn main() {
                             set_startup_state(&handle, StartupState::Failed { message: detail });
                             return;
                         }
-                        std::thread::sleep(Duration::from_millis(500));
+                        std::thread::sleep(Duration::from_millis(100));
                     }
                 }
 

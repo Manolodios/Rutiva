@@ -59,12 +59,23 @@ impl Cache {
     }
 
     pub async fn connect(&self, url: &str) {
-        let client = match redis::Client::open(url) {
+        let trimmed = url.trim();
+        if trimmed.is_empty()
+            || trimmed.eq_ignore_ascii_case("disabled")
+            || trimmed.eq_ignore_ascii_case("none")
+            || trimmed.eq_ignore_ascii_case("memory")
+        {
+            tracing::info!("Cache: Redis disabled by configuration. Using in-memory cache.");
+            *self.redis.write().await = None;
+            return;
+        }
+
+        let client = match redis::Client::open(trimmed) {
             Ok(c) => c,
             Err(err) => {
                 tracing::warn!(
                     "Cache: Redis unavailable ({err}) at {}. Using in-memory fallback.",
-                    redact_url(url)
+                    redact_url(trimmed)
                 );
                 *self.redis.write().await = None;
                 return;

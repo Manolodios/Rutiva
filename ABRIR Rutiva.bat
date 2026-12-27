@@ -43,10 +43,11 @@ echo   El navegador se va a abrir solo cuando este listo.
 echo.
 
 REM Abre el navegador en cuanto el servidor responda
-start "" /min powershell -NoProfile -Command "for($i=0;$i -lt 90;$i++){ Start-Sleep -Seconds 1; try{ $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 2; if($r.status -eq 'ok'){ Start-Process 'http://127.0.0.1:8000/app/'; break } } catch {} }"
+start "" /min powershell -NoProfile -Command "for($i=0;$i -lt 300;$i++){ try{ $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 1; if($r.status -eq 'ok'){ Start-Process 'http://127.0.0.1:8000/app/'; break } } catch {}; Start-Sleep -Milliseconds 200 }"
 
 cd /d "%ROOT%backend"
 set "DATABASE_URL=sqlite://./rutascan_demo.db"
+if not defined REDIS_URL set "REDIS_URL=disabled"
 set "SEED_DEMO_DATA=true"
 set "DEMO_AUTO_REFRESH=true"
 set "WEB_DIR=%ROOT%web"

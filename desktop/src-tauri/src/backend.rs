@@ -47,9 +47,15 @@ impl BackendProcess {
             project.to_path_buf()
         };
 
+        let redis_url = env::var("REDIS_URL")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "disabled".to_string());
+
         let mut cmd = Command::new(binary);
         cmd.current_dir(&work_dir)
             .env("DATABASE_URL", "sqlite://./rutascan_demo.db")
+            .env("REDIS_URL", redis_url)
             .env("SEED_DEMO_DATA", "true")
             .env("DEMO_AUTO_REFRESH", "true")
             .env("WEB_DIR", project.join("web"))
@@ -223,11 +229,11 @@ pub fn find_backend_binary(project: &Path) -> Option<PathBuf> {
 /// Perform a lightweight HTTP GET `/health` check against `127.0.0.1:8000`.
 pub fn health_check() -> bool {
     let addr: SocketAddr = ([127, 0, 0, 1], PORT).into();
-    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(1200)) else {
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(250)) else {
         return false;
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(1200)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(1200)));
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(400)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(400)));
     let req = format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nConnection: close\r\n\r\n");
     if stream.write_all(req.as_bytes()).is_err() {
         return false;
