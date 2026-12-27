@@ -1,319 +1,242 @@
 # Rutiva
 
+<div align="center">
+
+**Control de carga y entregas para distribuidoras que siguen operando, incluso sin señal.**
+
 [![CI](https://github.com/Manolodios/rutascan/actions/workflows/ci.yml/badge.svg)](https://github.com/Manolodios/rutascan/actions/workflows/ci.yml)
-[![Licencia: AGPL-3.0](https://img.shields.io/badge/licencia-AGPL--3.0-blue.svg)](LICENSE)
-[![Demostración en vivo](https://img.shields.io/badge/demo-en%20vivo-brightgreen.svg)](https://rutascan.onrender.com/app/)
+[![Licencia](https://img.shields.io/badge/licencia-AGPL--3.0-blue.svg)](LICENSE)
+[![Demo](https://img.shields.io/badge/demo-en%20línea-brightgreen.svg)](https://rutascan.onrender.com/app/)
+[![Android](https://img.shields.io/badge/android-7%2B-3DDC84.svg?logo=android&logoColor=white)](mobile/README.md)
 
-SaaS B2B de rastreo de carga con **licenciamiento anti-piratería** y operación
-**offline-first**: dashboard web para administración, backend en **Rust (Axum + SQLx + Tokio)**,
-app de escritorio **Tauri v2** y app Flutter para conductores/bodega.
+**[Abrir demo](https://rutascan.onrender.com/app/)** ·
+**[Sitio comercial](https://rutascan.onrender.com)** ·
+**[Guía de demostración](docs/GUION-DEMO.md)** ·
+**[Descargar APK](https://rutascan.onrender.com/uploads/RutaScan-Celular.apk)**
 
-| Módulo | Tecnología | Carpeta |
-| ------ | ---------- | ------- |
-| API + licencias | Rust (Edition 2024) · Axum 0.8 · SQLx 0.8 · Tokio · PostgreSQL / SQLite | `backend/` |
-| Panel web | React 19 + Vite + Tailwind v4 + shadcn/ui | `dashboard/` |
-| Programa escritorio | Tauri v2 (Rust, ventana propia, arranca el backend) | `desktop/` |
-| App móvil | Flutter (Android) — QR, GPS, cola offline, firma/foto | `mobile/` |
-| Orquestación | Docker Compose (Postgres 16 + Redis 7 + API) | raíz |
+<img src="docs/capturas/01-panel.png" alt="Panel operativo de Rutiva" width="920">
 
-> `web/` **sí se versiona**: es el build del panel (`npm run build:web` dentro de
-> `dashboard/`), lo sirve el backend en `/app/` y lo sirve Render en la nube
-> sin necesitar Node.js. La página comercial vive en `landing/` y se sirve en `/`.
+</div>
 
-## 🌐 En línea (demostración para empresas)
+---
 
-Rutiva ya está publicado y funcionando 24/7, **sin depender de ningún PC**
-(plan gratuito):
+## ¿Qué hace Rutiva?
 
-| Qué | Enlace |
-| --- | --- |
-| Sitio web (promoción) | <https://rutascan.onrender.com> |
-| Panel web (PC / tablet) | <https://rutascan.onrender.com/app/> |
-| App del celular (APK, 24 MB) | <https://rutascan.onrender.com/uploads/RutaScan-Celular.apk> |
-| App para teléfonos antiguos (32 bits, 20 MB) | <https://rutascan.onrender.com/uploads/RutaScan-Celular-32bits.apk> |
+Rutiva conecta la oficina con el transporte y la entrega:
 
-El APK ya viene **apuntando a la nube** (se compila con `--dart-define`) y pide
-**Android 7 o superior**; no hay que configurar nada en el teléfono. Está firmado
-con la llave de publicación del proyecto (no con la de depuración): si va a
-publicar actualizaciones, respalde `mobile/android/keystore/` y
-`mobile/android/key.properties` (procedimiento: `docs/FIRMA-APK.md`).
+- Planifica rutas y genera manifiestos.
+- Escanea carga y entregas con QR.
+- Registra firma y fotografía como prueba de entrega.
+- Localiza la flota en un mapa en tiempo real.
+- Opera sin internet y sincroniza al recuperar la señal.
+- Detecta GPS falso, escaneos duplicados y movimientos fuera del manifiesto.
+- Exporta resultados en Excel y PDF.
 
-- **Entrada de demo:** use la tabla de credenciales de más abajo. La demo es de
-  **solo lectura**: se puede recorrer todo el panel, pero no crear, editar ni
-  borrar (así el siguiente prospecto encuentra los datos intactos).
-- **Servidor:** Render (`rutascan`, plan free, región Virginia). Duerme tras
-  15 minutos sin visitas y despierta en ~30-60 s; ábralo un minuto antes de una
-  demostración.
-- **Base de datos:** Supabase (`hkdustypbnkycrcctctg`) con el usuario dedicado
-  `rutascan_app` y la API pública cerrada.
-- **Actualizar:** cada `git push` a `main` reconstruye el sitio solo (~2 min).
-  Guía completa y detalles: `docs/DESPLIEGUE-NUBE.md`.
-- **La demo nunca se ve vacía:** la instancia tiene `DEMO_AUTO_REFRESH=true`, así
-  que al arrancar y cada medianoche local corre las fechas del tenant demo hasta
-  hoy (rutas de hoy, escaneos recientes, licencia vigente). Solo toca la empresa
-  de demostración, nunca a un cliente real. A mano:
-  `cd backend && python -m scripts.refrescar_demo`.
+<div align="center">
+  <img src="docs/capturas/02-mapa-en-vivo.png" alt="Mapa en vivo" width="448">
+  <img src="docs/capturas/05-reportes.png" alt="Reportes" width="448">
+</div>
 
-## 📸 Capturas
+## Una operación completa
 
-**Inicio de sesión** — con acceso rápido a las credenciales de demostración
-
-![Inicio de sesión](docs/capturas/00-inicio-de-sesion.png)
-
-**Panel de operación** — rutas del día, cumplimiento de entregas y actividad de escaneos
-
-![Panel de operación](docs/capturas/01-panel.png)
-
-**Mapa en vivo** — última posición de cada camión (Leaflet + OpenStreetMap)
-
-![Mapa en vivo](docs/capturas/02-mapa-en-vivo.png)
-
-**Reportes** — Excel y PDF generados por el servidor
-
-![Reportes](docs/capturas/05-reportes.png)
-
-**Seguridad** — GPS simulado, reloj adelantado y QR fuera de manifiesto
-
-![Seguridad](docs/capturas/06-seguridad.png)
-
-> Se regeneran solas contra la instancia publicada con
-> `powershell -File tools/capturas.ps1` (usa Microsoft Edge en modo oculto).
-
-## Uso diario en Windows
-
-El programa **Rutiva** se instala en el PC y abre en su propia ventana el panel
-(<http://127.0.0.1:8000/app/>), arrancando el backend solo y apagándolo al cerrar
-la ventana.
-
-| Acceso directo | Qué hace |
-| --- | --- |
-| **Rutiva** (Escritorio / Inicio) | abre la app de escritorio (ventana propia, ícono de camión) |
-| `INSTALAR Rutiva.bat` | (re)crea el acceso directo, el ícono y la entrada de desinstalación |
-| `ABRIR Rutiva.bat` | igual que el acceso directo (sin instalación) |
-| `PREPARAR CELULAR.bat` | abre el puerto 8000 y habilita la red local (`RUTASCAN_BIND=0.0.0.0`) una vez |
-| `PUBLICAR Rutiva en Internet.bat` | enlace público HTTPS (Cloudflare Tunnel) para usar la app desde cualquier red |
-| `CERRAR Rutiva.bat` | cierra backend, túnel y ventanas |
-| `DESINSTALAR Rutiva.bat` | quita la app de Windows (el proyecto y los datos quedan intactos) |
-
-Los lanzadores compilan el panel la primera vez si `web\` todavía no existe:
-
-```bash
-cd dashboard && npm install && npm run build:web
+```mermaid
+flowchart LR
+    A[Planificar ruta] --> B[Despachar camión]
+    B --> C{¿Hay señal?}
+    C -->|Sí| D[Escaneo inmediato]
+    C -->|No| E[Cola offline]
+    E --> F[Reconecta]
+    F --> D
+    D --> G[Prueba de entrega]
+    G --> H[Panel + reportes]
 ```
 
-Para volver a empaquetar e instalar la app de Windows, ver `desktop/README.md`.
+| Módulo | Tecnologías | Resultado |
+| :--- | :--- | :--- |
+| API y licencias | Rust 2024 · Axum · SQLx · Tokio · PostgreSQL / SQLite | Servicios de autenticación, sincronización, licencias y reportes |
+| Panel web | React 19 · Vite · Tailwind · shadcn/ui | Operación, mapa, rutas, usuarios y reportes |
+| App móvil | Flutter · Android | QR, GPS, evidencia, offline-first y sincronización |
+| App de escritorio | Tauri v2 · Rust | Ventana nativa que inicia y controla el backend |
+| Despliegue | Docker · Redis · Render · Supabase | Entorno local y demo publicada |
 
-### Publicar en internet (gratis, sin tocar el router)
+## Capturas del producto
 
-`PUBLICAR Rutiva en Internet.bat` levanta el servidor si hace falta y abre un
-túnel de Cloudflare (`cloudflared`, se descarga solo la primera vez) que entrega
-un enlace HTTPS público del tipo `https://xxx-yyy-zzz.trycloudflare.com`:
+| Inicio de sesión | Panel de operación |
+| :---: | :---: |
+| <img src="docs/capturas/00-inicio-de-sesion.png" alt="Inicio de sesión" width="448"> | <img src="docs/capturas/01-panel.png" alt="Panel de operación" width="448"> |
 
-- El panel queda accesible desde cualquier red: `https://…/app/`
-- El celular usa esa misma dirección en la app (login → **Servidor**), así que
-  ya no depende de la WiFi de la casa.
-- El APK instalable también se sirve desde el enlace:
-  `https://…/uploads/RutaScan-Celular.apk` (se copia desde el Escritorio).
-- El enlace queda en el Escritorio (`URL PUBLICA Rutiva.txt`) y en el
-  portapapeles. **Cambia** si se reinicia el PC o se ejecuta
-  `CERRAR Rutiva.bat`: vuelva a abrir el `.bat` y use el enlace nuevo.
-- Mientras el túnel esté activo, quien tenga el enlace puede entrar; por eso las
-  credenciales demo viven detrás de un botón plegable en el login
-  (`dashboard/src/components/login-form.tsx`).
-- El backend sigue corriendo en este PC (SQLite local): el túnel solo lo expone.
+| Mapa en vivo | Rutas |
+| :---: | :---: |
+| <img src="docs/capturas/02-mapa-en-vivo.png" alt="Mapa en vivo" width="448"> | <img src="docs/capturas/03-rutas.png" alt="Gestión de rutas" width="448"> |
 
-Archivos: `PUBLICAR Rutiva en Internet.bat` y `tools/publicar_internet.ps1`.
-El binario `cloudflared.exe` vive fuera del repositorio, en
-`%LOCALAPPDATA%\RutaScan\tools\`.
+| Flota | Reportes |
+| :---: | :---: |
+| <img src="docs/capturas/04-camiones.png" alt="Control de camiones" width="448"> | <img src="docs/capturas/05-reportes.png" alt="Reportes" width="448"> |
 
-Para un enlace **fijo** que no dependa de este PC ya está montado (gratis, con
-Supabase + Render): **<https://rutascan.onrender.com>** (sitio) y
-**<https://rutascan.onrender.com/app/>** (panel) ✅. El túnel de Cloudflare
-sigue sirviendo como respaldo (y para operar con la base SQLite local); el
-servidor de la nube usa la base de datos de Supabase.
-`docs/DESPLIEGUE-NUBE.md` explica cómo se montó y cómo actualizarlo.
+| Seguridad antifraude | Licencias y dispositivos |
+| :---: | :---: |
+| <img src="docs/capturas/06-seguridad.png" alt="Seguridad" width="448"> | <img src="docs/capturas/07-licencia.png" alt="Licencias" width="448"> |
 
-## Arranque rápido (Docker)
+## Demo en línea
+
+La demostración está publicada las 24 horas y no depende de un equipo local.
+
+| Recurso | Acceso |
+| :--- | :--- |
+| Sitio comercial | https://rutascan.onrender.com |
+| Panel web | https://rutascan.onrender.com/app/ |
+| APK universal para Android | https://rutascan.onrender.com/uploads/RutaScan-Celular.apk |
+| APK para Android de 32 bits | https://rutascan.onrender.com/uploads/RutaScan-Celular-32bits.apk |
+
+> Render puede suspender el servicio gratuito durante periodos sin actividad.
+> Si no responde, espera 30–60 segundos para que vuelva a iniciar.
+
+### Credenciales de demostración
+
+| Rol | Cédula | PIN |
+| :--- | :--- | :--- |
+| Administrador | `13598742` | `1234` |
+| Bodega | `15874230` | `2345` |
+| Conductor | `20148379` | `3456` |
+| Conductor | `18376452` | `4567` |
+| Conductor | `14209876` | `5678` |
+
+Licencia demo: `RUTA-4F7Q-2MX9-BN38`.
+
+La demo pública es de solo lectura. Sus datos se refrescan automáticamente y no
+afectan las cuentas reales.
+
+## Inicio rápido
+
+### Con Docker
 
 ```bash
-cp .env.example .env      # edite SECRET_KEY y claves
+cp .env.example .env
+# Cambia SECRET_KEY y las claves sensibles antes de iniciar
 docker compose up --build
 ```
 
-- Sitio web: http://localhost:8000/
-- Panel web (React): http://localhost:8000/app/
-- API (OpenAPI/Swagger): http://localhost:8000/docs
-- Healthcheck: http://localhost:8000/health
+| Servicio | Dirección |
+| :--- | :--- |
+| Sitio / landing | http://localhost:8000/ |
+| Panel web | http://localhost:8000/app/ |
+| Documentación OpenAPI | http://localhost:8000/docs |
+| Estado del backend | http://localhost:8000/health |
 
-El backend crea el esquema y siembra datos demo automáticamente al arrancar
-(`SEED_DEMO_DATA=true`).
-
-### Credenciales de demo
-
-| Rol | Cédula | PIN | Uso |
-| --- | ------ | --- | --- |
-| ADMIN | `13598742` | 1234 | Dashboard web |
-| WAREHOUSE | `15874230` | 2345 | Dashboard / app |
-| DRIVER | `20148379` | 3456 | App móvil |
-| DRIVER | `18376452` | 4567 | App móvil |
-| DRIVER | `14209876` | 5678 | App móvil |
-
-- Licencia: `RUTA-4F7Q-2MX9-BN38` · Camiones: `P84LS6V`, `B23MC7V`, `G56RD9V`, `A91FB4V`
-- Productos demo: 12 referencias con código de barras `7592001000xxx`
-- Clave de plataforma (operador SaaS): `PLATFORM_API_KEY` del `.env`
-
-### ¿Vas a mostrárselo a una empresa?
-
-Guion de demostración de 5 minutos, con el orden de las pantallas, qué decir en
-cada una y las respuestas a las preguntas difíciles (precio, seguridad, ¿y sin
-internet?): **`docs/GUION-DEMO.md`** y la versión imprimible
-**`docs/GUION-DEMO-Rutiva.pdf`** (se regenera con
-`python tools/guion_demo_pdf.py`).
-
-Para seguimiento por WhatsApp o correo hay una **ficha comercial de una página**:
-**`docs/FICHA-COMERCIAL-Rutiva.pdf`** (se regenera con
-`python tools/ficha_comercial_pdf.py`). Antes de enviarla, pon tu número de
-WhatsApp en el generador.
-
-## Desarrollo local (sin Docker)
-
-Backend (Rust 1.85+ / Cargo):
+### Backend Rust
 
 ```bash
 cd backend
-# apunte DATABASE_URL a un Postgres, SQLite (`sqlite://./rutascan_demo.db`), o use compose para db/redis:
-#   docker compose up -d db redis
+export DATABASE_URL='sqlite://./rutascan_demo.db'
 cargo run
 ```
 
-> Sin PostgreSQL, puede usar `DATABASE_URL=sqlite://./rutascan_demo.db`; los tests
-> usan SQLite en memoria automáticamente.
+Para PostgreSQL y Redis, puedes usar los servicios de `docker-compose.yml`.
+Los tests usan SQLite en memoria automáticamente.
 
-Pruebas y lints:
+### Panel web
 
 ```bash
-# desde backend/
+cd dashboard
+npm install
+npm run dev
+```
+
+Abre http://localhost:5173. El panel se conecta al backend de
+http://localhost:8000.
+
+### Aplicación móvil
+
+```bash
+cd mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://192.168.1.50:8000
+```
+
+La dirección del servidor también puede cambiarse desde la app. Consulta
+[mobile/README.md](mobile/README.md) para toolchain, firma y generación del APK.
+
+### Aplicación de Windows
+
+Ejecuta `INSTALAR Rutiva.bat` para crear el acceso directo. Consulta
+[desktop/README.md](desktop/README.md) para compilación y empaquetado.
+
+## Arquitectura
+
+```text
+                         ┌─────────────────────┐
+                         │  React / Dashboard  │
+                         └──────────┬──────────┘
+                                    │ HTTPS / JSON
+┌──────────────┐            ┌────────▼────────┐
+│ Flutter móvil│◄──────────►│ Rust / Axum API │
+└──────────────┘   offline  └────────┬────────┘
+                                    │
+                         ┌──────────▼──────────┐
+                         │ PostgreSQL / SQLite │
+                         └─────────────────────┘
+```
+
+Consulta [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para el modelo de datos,
+la seguridad y el flujo interno.
+
+## Capacidades principales
+
+- **Licencias:** vigencia por empresa, límite de camiones y UUID por dispositivo.
+- **Offline:** cola SQLite, `scan_uuid` para idempotencia y grace token firmado.
+- **Evidencia:** firma y fotografía adjuntas a cada entrega.
+- **Anti-fraude:** ubicación simulada, reloj alterado, velocidad imposible y
+  escaneos fuera del manifiesto.
+- **Multiempresa:** todas las consultas separadas por `company_id`.
+- **Reportes:** exportación Excel y PDF por fechas y ruta.
+
+## Estructura del repositorio
+
+```text
+backend/       API en Rust, licencias, servicios, base de datos y tests
+dashboard/     Panel web React
+mobile/        Aplicación Flutter para Android
+desktop/       Aplicación Tauri para Windows
+landing/       Sitio comercial estático
+docs/          Arquitectura, API, despliegue y capturas
+tools/         Instalación, publicación y generación de documentos
+web/           Build del panel servido por el backend
+```
+
+## Desarrollo y pruebas
+
+```bash
+# Backend
+cd backend
 cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
 
-# desde desktop/src-tauri/
+# Panel
+cd dashboard
+npm run lint
+npm run build
+
+# Escritorio
+cd desktop/src-tauri
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-App móvil: ver `mobile/README.md`. En este PC ya quedó instalado el toolchain
-completo (Flutter 3.47.7, JDK 17, Android SDK 36). Para el teléfono en la misma
-WiFi:
+## Documentación
 
-```powershell
-cd mobile
-flutter build apk --release --dart-define=API_BASE_URL=http://<IP-del-PC>:8000
-```
-
-Ejecute antes `PREPARAR CELULAR.bat` (abre el puerto 8000, habilita
-`RUTASCAN_BIND=0.0.0.0` y le muestra la IP del PC; cierre y reabra Rutiva).
-El APK queda en `mobile/build/app/outputs/flutter-apk/app-release.apk`.
-
-> En la app, la dirección del servidor se puede cambiar sin recompilar:
-> pantalla de inicio de sesión → `Servidor: …`, o **Ajustes → Cambiar
-> dirección**.
-
-## Qué incluye
-
-### Licenciamiento y anti-piratería
-
-- `/api/v1/mobile/*` guardado por `LicenseGuardMiddleware`:
-  400 sin cabeceras · 402 licencia inválida/vencida/suspendida ·
-  403 `DEVICE_LIMIT_REACHED` si un UUID nuevo excede `max_trucks`.
-- Vinculación de dispositivo (cada instalación tiene su UUID) + TTL de
-  dispositivo (`DEVICE_TTL_DAYS`).
-- **Grace token** firmado de 3 días para operar sin conexión.
-- Login cédula + PIN de 4 dígitos (bcrypt) con rate limit y bloqueo temporal.
-- Multi-tenant estricto: toda consulta filtra por `company_id` del token.
-
-### Anti-fraude en escaneos
-
-- GPS simulado → bloqueo (422 `MOCK_LOCATION_DETECTED`) + evento de seguridad.
-- Heurísticas: velocidad imposible, reloj adelantado, escaneo offline antiguo.
-- `scan_uuid` como clave de idempotencia (reintentos jamás duplican).
-
-### Offline-first
-
-- Cola local SQLite en el móvil (`pending_scans`, `pod_pending`) y flush
-  atómico con `POST /api/v1/mobile/deliveries/sync-batch` (SAVEPOINT por ítem,
-  resultado por ítem).
-- Manifiesto cacheado; la app funciona sin señal dentro del periodo de gracia.
-- Evidencias de entrega (firma PNG / foto) subidas y adjuntadas
-  automáticamente al recuperar la conexión.
-
-### Dashboard (roles ADMIN / WAREHOUSE)
-
-- Panel React único sobre la API: KPIs, mapa en vivo (Leaflet/OpenStreetMap),
-  camiones en ruta, rutas (planificar, manifiesto, importar, despachar),
-  productos (+ importación y hoja PDF de QR), camiones, usuarios, reportes
-  Excel/PDF, licencia/dispositivos y eventos de seguridad.
-- Usuarios y licencia solo se muestran al rol ADMIN; el menú se filtra por rol.
-
-### Panel de plataforma (operador SaaS)
-
-- Sección aparte (`#/plataforma`) protegida con `X-Platform-Key`
-  (`PLATFORM_API_KEY`), no con el login de empresa.
-- Totales de cuentas (operativas, por vencer, vencidas, suspendidas), días de
-  licencia restantes por empresa, dispositivos/camiones/usuarios de cada una,
-  y alta/renovación/suspensión de cuentas.
-
-## Estructura del repo
-
-```
-backend/
-  app/
-    api/v1/        # auth, mobile/*, admin/*, platform
-    services/      # scans, licensing, manifest, reports, qrpdf, imports…
-    models/        # SQLAlchemy (companies, users, trucks, products,
-                   # routes, route_details, delivery_logs, sync_batches,
-                   # devices, security_events)
-    middleware/    # LicenseGuardMiddleware
-    core/          # config, JWT/bcrypt, cache, geo
-    db/            # session + init_db (auto-create + seed demo)
-  tests/           # pytest
-  scripts/         # smoke_test.py (E2E)
-web/               # build del panel (versionado); el backend lo sirve en /app
-landing/           # página comercial estática que el backend sirve en /
-dashboard/         # panel web (React + Vite + shadcn/ui) + scripts/copy-to-web.mjs
-desktop/           # app de escritorio (Electron) + empaquetado
-mobile/            # app Flutter
-tools/             # instaladores de Windows, capturas del panel, publicación
-docs/              # API.md + ARCHITECTURE.md + DESPLIEGUE-NUBE.md + GUION-DEMO + FICHA-COMERCIAL + capturas/
-.github/workflows/ # CI: pruebas del backend + compilación del panel
-docker-compose.yml
-```
-
-## Despliegue
-
-> El despliegue en la nube **ya está hecho y verificado**:
-> <https://rutascan.onrender.com> (sitio) y
-> <https://rutascan.onrender.com/app/> (panel) con Supabase + Render, plan
-> gratuito. Guía completa: `docs/DESPLIEGUE-NUBE.md`. Los pasos siguientes son
-> la referencia para levantar otro entorno/servidor.
-
-1. `SECRET_KEY` fuerte (`openssl rand -hex 32`), `PLATFORM_API_KEY`, claves de
-   Postgres y `ENVIRONMENT=production` en el entorno.
-2. `DATABASE_URL` compatible con Supabase/Neon (agregue `?sslmode=require`).
-3. `CORS_ORIGINS` restringido a su dominio del dashboard.
-4. Compile el APK móvil con `--dart-define=API_BASE_URL=https://api.sudominio.com`.
+- [API y códigos de error](docs/API.md)
+- [Arquitectura](docs/ARCHITECTURE.md)
+- [Despliegue en la nube](docs/DESPLIEGUE-NUBE.md)
+- [Guía de usuario](docs/GUIA-USUARIO-Rutiva.md)
+- [Firma del APK](docs/FIRMA-APK.md)
+- [Guion de demostración](docs/GUION-DEMO.md)
+- [Ficha comercial](docs/FICHA-COMERCIAL-Rutiva.pdf)
+- [Contribuir](CONTRIBUTING.md)
+- [Seguridad](SECURITY.md)
 
 ## Licencia
 
-Rutiva se publica bajo **AGPL-3.0** (archivo `LICENSE`): puede usarlo,
-estudiarlo y mejorarlo libremente, incluso dentro de una empresa. Si ofrece una
-versión modificada como servicio en red, debe publicar el código fuente de sus
-cambios.
+Rutiva se distribuye bajo [AGPL-3.0](LICENSE).
 
-- Cómo contribuir: `CONTRIBUTING.md`
-- Reportar fallos de seguridad: `SECURITY.md`
-
----
-
-Documentación: `docs/API.md` (endpoints y códigos de error) y
-`docs/ARCHITECTURE.md` (diseño interno, modelo de datos, seguridad).
-
+Puedes usarla, estudiarla y modificarla. Si publicas una versión modificada como
+servicio accesible por red, debes ofrecer el código fuente de los cambios.
