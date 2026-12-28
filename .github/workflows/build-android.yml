@@ -129,6 +129,4 @@ jobs:
           generate_release_notes: true
           files: |
             release-out/Rutiva-Celular.apk
-            release-out/Rutiva-Celular.apk.sha256
             release-out/Rutiva-Celular-32bits.apk
-            release-out/Rutiva-Celular-32bits.apk.sha256

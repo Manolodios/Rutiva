@@ -149,7 +149,6 @@ jobs:
           generate_release_notes: true
           files: |
             release-out/Rutiva-Setup.exe
-            release-out/Rutiva-Setup.exe.sha256
 
       - name: Resumen de descarga
         shell: pwsh
