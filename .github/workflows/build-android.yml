@@ -1,0 +1,134 @@
+name: Compilar APK Android firmado (Rutiva-Celular.apk)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_release:
+        description: "Opcional: tag de Release donde adjuntar los APK (ej. v1.1.0)"
+        required: false
+        default: ""
+        type: string
+  push:
+    tags:
+      - "v*"
+    branches:
+      - main
+    paths:
+      - "mobile/**"
+      - ".github/workflows/build-android.yml"
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Android · Flutter APK firmado (arm64 + 32 bits)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Preparar keystore y key.properties desde GitHub Secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASS" ] || [ -z "$KEY_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "Faltan secretos de firma Android (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS)." >&2
+            exit 1
+          fi
+          mkdir -p mobile/android/keystore
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > mobile/android/keystore/rutascan-release.jks
+          cat > mobile/android/key.properties <<EOF
+          storePassword=$STORE_PASS
+          keyPassword=$KEY_PASS
+          keyAlias=$KEY_ALIAS
+          storeFile=../keystore/rutascan-release.jks
+          EOF
+
+      - name: Instalar dependencias de Flutter
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Compilar APK release firmados (arm64 + armeabi-v7a)
+        working-directory: mobile
+        run: |
+          flutter build apk --release --split-per-abi \
+            --dart-define=API_BASE_URL=https://rutascan.onrender.com
+
+      - name: Verificar firma y preparar archivos de salida
+        id: apks
+        run: |
+          set -euo pipefail
+          mkdir -p release-out
+          ARM64="mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          ARM32="mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk"
+
+          test -f "$ARM64"
+          test -f "$ARM32"
+
+          APKSIGNER=$(ls -1 "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -n 1)
+          for apk in "$ARM64" "$ARM32"; do
+            echo "Verificando firma de $apk..."
+            OUT=$("$APKSIGNER" verify --print-certs "$apk")
+            echo "$OUT"
+            if echo "$OUT" | grep -qi "Android Debug"; then
+              echo "ERROR: $apk quedó firmado con llave de depuración." >&2
+              exit 1
+            fi
+          done
+
+          cp "$ARM64" release-out/Rutiva-Celular.apk
+          cp "$ARM32" release-out/Rutiva-Celular-32bits.apk
+
+          (cd release-out && sha256sum Rutiva-Celular.apk > Rutiva-Celular.apk.sha256)
+          (cd release-out && sha256sum Rutiva-Celular-32bits.apk > Rutiva-Celular-32bits.apk.sha256)
+
+          ls -lh release-out/
+
+      - name: Limpiar credenciales de firma
+        if: always()
+        run: rm -f mobile/android/key.properties mobile/android/keystore/rutascan-release.jks
+
+      - name: Subir artefacto Rutiva-Android-APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rutiva-Android-APKs
+          path: |
+            release-out/Rutiva-Celular.apk
+            release-out/Rutiva-Celular.apk.sha256
+            release-out/Rutiva-Celular-32bits.apk
+            release-out/Rutiva-Celular-32bits.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar Release en GitHub (tags v* o tag_release manual)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag_release != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag_release != '' && inputs.tag_release || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release-out/Rutiva-Celular.apk
+            release-out/Rutiva-Celular.apk.sha256
+            release-out/Rutiva-Celular-32bits.apk
+            release-out/Rutiva-Celular-32bits.apk.sha256
