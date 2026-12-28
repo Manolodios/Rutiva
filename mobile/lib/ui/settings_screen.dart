@@ -91,6 +91,141 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _changePin() async {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String? errorText;
+    var submitting = false;
+
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          Future<void> submit() async {
+            final current = currentCtrl.text.trim();
+            final next = newCtrl.text.trim();
+            final confirm = confirmCtrl.text.trim();
+            final digits = RegExp(r'^\d{4}$');
+
+            if (!digits.hasMatch(current) || !digits.hasMatch(next)) {
+              setDialogState(
+                () => errorText = 'El PIN debe tener exactamente 4 dígitos.',
+              );
+              return;
+            }
+            if (current == next) {
+              setDialogState(
+                () => errorText = 'El PIN nuevo debe ser distinto al actual.',
+              );
+              return;
+            }
+            if (next != confirm) {
+              setDialogState(
+                () => errorText = 'La confirmación del PIN nuevo no coincide.',
+              );
+              return;
+            }
+
+            setDialogState(() {
+              submitting = true;
+              errorText = null;
+            });
+            try {
+              await widget.api.changePin(currentPin: current, newPin: next);
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop(true);
+              }
+            } on ApiException catch (e) {
+              setDialogState(() {
+                submitting = false;
+                errorText = e.detail;
+              });
+            } catch (_) {
+              setDialogState(() {
+                submitting = false;
+                errorText = 'No se pudo cambiar el PIN. Intente de nuevo.';
+              });
+            }
+          }
+
+          return AlertDialog(
+            title: const Text('Cambiar PIN'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: currentCtrl,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'PIN actual',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: newCtrl,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'PIN nuevo (4 dígitos)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: confirmCtrl,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Confirmar PIN nuevo',
+                      border: OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => submitting ? null : submit(),
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      errorText!,
+                      style: const TextStyle(
+                        color: AppColors.danger,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed:
+                    submitting ? null : () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: submitting ? null : submit,
+                child: Text(submitting ? 'Guardando…' : 'Guardar PIN'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    currentCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
+
+    if (updated == true && mounted) {
+      _snack('PIN actualizado correctamente.', ok: true);
+    }
+  }
+
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -188,6 +323,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _row('Cédula', session.user?.cedula ?? '—'),
               _row('Rol', session.user?.role ?? '—'),
               _row('Empresa', session.companyName ?? '—'),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _changePin,
+                  icon: const Icon(Icons.lock_reset_rounded, size: 18),
+                  label: const Text('Cambiar PIN'),
+                ),
+              ),
             ],
           ),
         ),

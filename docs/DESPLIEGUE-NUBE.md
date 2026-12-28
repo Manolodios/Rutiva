@@ -102,7 +102,7 @@ Comprobaciones realizadas el 17/10/2026 y reverificadas el 18/11/2026
 | `GET /health` | `200` · `{"status":"ok","database":"up","environment":"production"}` (también responde a `HEAD`) |
 | `POST /auth/login` (ADMIN) | `200` — token válido (Yasmín Bracho) |
 | `GET /` (sitio) · `GET /app/` (panel) | `200` — landing y HTML + `assets/*.js` + `*.css` |
-| `HEAD /uploads/RutaScan-Celular.apk` | `200` — 24,7 MB (arm64) |
+| `HEAD /uploads/Rutiva-Celular.apk` | `200` — 24,7 MB (arm64) |
 | `GET /api/v1/admin/dashboard/summary` | `200` — 3 rutas del día, 4 camiones, 30 entregas asignadas (11 entregadas, 2 rechazos), 36,7 % |
 | `GET /api/v1/admin/license` | `200` — `RUTA-4F7Q-2MX9-BN38`, ACTIVA (vencimiento renovado por la demo) |
 
@@ -117,8 +117,8 @@ El APK se descarga directo de la nube. Hay dos versiones, según el teléfono
 
 | Teléfono | Enlace | Tamaño |
 | --- | --- | --- |
-| Normal (arm64, casi todos) | <https://rutascan.onrender.com/uploads/RutaScan-Celular.apk> | 23 MB |
-| Antiguo / 32 bits | <https://rutascan.onrender.com/uploads/RutaScan-Celular-32bits.apk> | 19 MB |
+| Normal (arm64, casi todos) | <https://rutascan.onrender.com/uploads/Rutiva-Celular.apk> | 23 MB |
+| Antiguo / 32 bits | <https://rutascan.onrender.com/uploads/Rutiva-Celular-32bits.apk> | 19 MB |
 
 Compilación (desde `mobile/`, dejando la nube como servidor por defecto):
 
@@ -130,8 +130,8 @@ flutter build apk --release --split-per-abi `
 Luego se copian con el nombre público que usa el panel:
 
 ```powershell
-Copy-Item build/app/outputs/flutter-apk/app-arm64-v8a-release.apk   ..\uploads\RutaScan-Celular.apk -Force
-Copy-Item build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ..\uploads\RutaScan-Celular-32bits.apk -Force
+Copy-Item build/app/outputs/flutter-apk/app-arm64-v8a-release.apk   ..\uploads\Rutiva-Celular.apk -Force
+Copy-Item build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ..\uploads\Rutiva-Celular-32bits.apk -Force
 ```
 
 > La app exige **Android 7 (API 24) o superior**. Si el teléfono es más antiguo,
@@ -157,7 +157,7 @@ En la app instalada:
 > del proyecto). En Render la variable `UPLOAD_DIR=../uploads` apunta a esa
 > carpeta (el proceso corre desde `backend/`). Como `uploads/` está excluida en
 > `.gitignore`, una versión nueva se publica con
-> `git add -f uploads/RutaScan-Celular.apk uploads/RutaScan-Celular-32bits.apk`
+> `git add -f uploads/Rutiva-Celular.apk uploads/Rutiva-Celular-32bits.apk`
 > + commit + push.
 
 ---
@@ -282,7 +282,7 @@ además le avisa por correo si la web alguna vez se cae de verdad.
 | Dato | Valor |
 | --- | --- |
 | URL pública | <https://rutascan.onrender.com> |
-| APK del celular | <https://rutascan.onrender.com/uploads/RutaScan-Celular.apk> |
+| APK del celular | <https://rutascan.onrender.com/uploads/Rutiva-Celular.apk> |
 | Base de datos | Supabase `hkdustypbnkycrcctctg` (usuario dedicado `rutascan_app`) |
 | Esquema | `docs/supabase_schema.sql` (migraciones `rutascan_*`) |
 | Servicio Render | `rutascan` · `srv-dba060qjnfac73droohg` · docker (Rust/Axum) · free · Virginia |

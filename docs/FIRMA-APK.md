@@ -53,8 +53,8 @@ Salidas en `mobile/build/app/outputs/flutter-apk/`:
 
 | Archivo | Uso |
 | --- | --- |
-| `app-arm64-v8a-release.apk` | Celulares modernos → `uploads/RutaScan-Celular.apk` |
-| `app-armeabi-v7a-release.apk` | 32 bits → `uploads/RutaScan-Celular-32bits.apk` |
+| `app-arm64-v8a-release.apk` | Celulares modernos → `uploads/Rutiva-Celular.apk` |
+| `app-armeabi-v7a-release.apk` | 32 bits → `uploads/Rutiva-Celular-32bits.apk` |
 
 ## Verificar la firma antes de publicar
 
@@ -71,7 +71,7 @@ Los APK firmados también se publican como assets del release `v1.0.2` en
 
 1. Compile y verifique la firma (arriba).
 2. Entre al release en GitHub → **Edit** → borre los assets viejos.
-3. Suba `uploads/RutaScan-Celular.apk` y `uploads/RutaScan-Celular-32bits.apk`.
+3. Suba `uploads/Rutiva-Celular.apk` y `uploads/Rutiva-Celular-32bits.apk`.
 4. Actualice las notas si cambiaron las credenciales de demostración.
 
 > Si un teléfono tiene instalado un APK de depuración anterior, hay que

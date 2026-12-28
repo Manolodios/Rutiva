@@ -1,4 +1,4 @@
-package com.manolodios.rutascan
+package com.rutiva.app
 
 import android.os.Build
 import android.os.SystemClock
@@ -12,7 +12,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "com.manolodios.rutascan/clock",
+            "com.rutiva.app/clock",
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "read" -> {

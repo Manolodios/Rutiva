@@ -374,8 +374,8 @@ chuleta = [
     ("Administrador", "13598742 / 1234"),
     ("Bodega", "15874230 / 2345"),
     ("Conductores", "20148379 / 3456 &middot; 18376452 / 4567 &middot; 14209876 / 5678"),
-    ("App del celular", ".../uploads/RutaScan-Celular.apk (23 MB, Android 7 o superior)"),
-    ("App para teléfonos antiguos", ".../uploads/RutaScan-Celular-32bits.apk (19 MB)"),
+    ("App del celular", ".../uploads/Rutiva-Celular.apk (23 MB, Android 7 o superior)"),
+    ("App para teléfonos antiguos", ".../uploads/Rutiva-Celular-32bits.apk (19 MB)"),
     ("Licencia demo", "RUTA-4F7Q-2MX9-BN38 (vigente por un año)"),
 ]
 filas = [[p("Dato", "celdaH"), p("Valor", "celdaH")]]

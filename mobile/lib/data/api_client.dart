@@ -128,6 +128,17 @@ class ApiClient {
         ),
       );
 
+  /// Changes the authenticated user's 4-digit PIN on the server.
+  Future<void> changePin({
+    required String currentPin,
+    required String newPin,
+  }) async {
+    await postJson('/auth/change-pin', {
+      'current_pin': currentPin,
+      'new_pin': newPin,
+    });
+  }
+
   /// Multipart upload of a PoD artifact (signature PNG / evidence JPEG).
   Future<Map<String, dynamic>> uploadPod({
     required Uint8List bytes,

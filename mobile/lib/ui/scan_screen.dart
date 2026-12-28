@@ -38,6 +38,7 @@ class ScanScreen extends StatefulWidget {
     required this.repository,
     required this.sync,
     this.routeId,
+    this.initialCode,
   });
 
   final String action; // LOAD | DELIVER | REJECT
@@ -48,18 +49,30 @@ class ScanScreen extends StatefulWidget {
   /// night shift that syncs after midnight still resolves the right route.
   final String? routeId;
 
+  /// Optional barcode/QR code pre-selected from the manifest list.
+  final String? initialCode;
+
   @override
   State<ScanScreen> createState() => _ScanScreenState();
 }
 
 class _ScanScreenState extends State<ScanScreen> {
   final MobileScannerController _controller = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
+    formats: const [
+      BarcodeFormat.qrCode,
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.code128,
+      BarcodeFormat.code39,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+    ],
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
 
   bool _busy = false;
   bool _torchOn = false;
+  bool _zoomed = false;
   Color? _flash;
   String? _banner;
   bool _bannerOk = true;
@@ -68,6 +81,17 @@ class _ScanScreenState extends State<ScanScreen> {
   DateTime _lastQrAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _flashTimer;
   Timer? _bannerTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialCode?.trim();
+    if (initial != null && initial.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _processQr(initial);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -192,7 +216,10 @@ class _ScanScreenState extends State<ScanScreen> {
         _flash = AppColors.success;
         _bannerOk = true;
         _banner = '$label$product$duplicate$queued';
-        _deliveryOutcome = widget.action == 'DELIVER' ? outcome : null;
+        _deliveryOutcome =
+            (widget.action == 'DELIVER' || widget.action == 'REJECT')
+                ? outcome
+                : null;
       });
       _scheduleClear();
       _refreshManifestSilently();
@@ -353,6 +380,16 @@ class _ScanScreenState extends State<ScanScreen> {
     }
   }
 
+  Future<void> _toggleZoom() async {
+    final next = !_zoomed;
+    try {
+      await _controller.setZoomScale(next ? 0.5 : 0.0);
+      if (mounted) setState(() => _zoomed = next);
+    } catch (_) {
+      // camera may not support zoom
+    }
+  }
+
   Future<void> _openSignature() async {
     final outcome = _deliveryOutcome;
     if (outcome == null) return;
@@ -374,6 +411,11 @@ class _ScanScreenState extends State<ScanScreen> {
         backgroundColor: _accent,
         title: Text(_title),
         actions: [
+          IconButton(
+            onPressed: _toggleZoom,
+            icon: Icon(_zoomed ? Icons.zoom_out : Icons.zoom_in),
+            tooltip: _zoomed ? 'Zoom 1x' : 'Zoom 2x',
+          ),
           IconButton(
             onPressed: _toggleTorch,
             icon: Icon(_torchOn ? Icons.flash_on : Icons.flash_off),
@@ -477,12 +519,22 @@ class _ScanScreenState extends State<ScanScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.loadGreen,
+                        backgroundColor: widget.action == 'REJECT'
+                            ? AppColors.rejectOrange
+                            : AppColors.loadGreen,
                         minimumSize: const Size.fromHeight(54),
                       ),
                       onPressed: _busy ? null : _openSignature,
-                      icon: const Icon(Icons.draw),
-                      label: const Text('FIRMA / FOTO DE ENTREGA'),
+                      icon: Icon(
+                        widget.action == 'REJECT'
+                            ? Icons.camera_alt_outlined
+                            : Icons.draw,
+                      ),
+                      label: Text(
+                        widget.action == 'REJECT'
+                            ? 'FOTO / EVIDENCIA DE RECHAZO'
+                            : 'FIRMA / FOTO DE ENTREGA',
+                      ),
                     ),
                   ),
                 Row(

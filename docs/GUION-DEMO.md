@@ -129,7 +129,7 @@ Desde **10 camiones**, $12 por camión.
 - Mejor todavía: desde **Panel de plataforma** (`#/plataforma`, con la clave de
   `CLAVES.txt`) créales una **cuenta de prueba de 30 días con su propio nombre**.
   Se ve muchísimo más profesional que "el usuario demo".
-- App del celular: <https://rutascan.onrender.com/uploads/RutaScan-Celular.apk>
+- App del celular: <https://rutascan.onrender.com/uploads/Rutiva-Celular.apk>
   (Android 7 o superior).
 
 ## 7. Después de la reunión (en las primeras 2 horas)
@@ -157,8 +157,8 @@ Desde **10 camiones**, $12 por camión.
 | ADMIN | `13598742` / `1234` |
 | BODEGA | `15874230` / `2345` |
 | CONDUCTOR | `20148379` / `3456` (también `18376452`/`4567`, `14209876`/`5678`) |
-| App del celular | `.../uploads/RutaScan-Celular.apk` (23 MB, Android 7+) |
-| App para teléfonos antiguos | `.../uploads/RutaScan-Celular-32bits.apk` (19 MB) |
+| App del celular | `.../uploads/Rutiva-Celular.apk` (23 MB, Android 7+) |
+| App para teléfonos antiguos | `.../uploads/Rutiva-Celular-32bits.apk` (19 MB) |
 | Licencia demo | `RUTA-4F7Q-2MX9-BN38` (vigente por un año) |
 | Alta de un cliente | `#/plataforma` → **Nueva empresa** (ver sección 10) |
 

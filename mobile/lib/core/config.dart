@@ -15,7 +15,7 @@ class AppConfig {
   );
 
   /// Sent as X-App-Version; keep in sync with pubspec `version`.
-  static const String appVersion = '1.0.2';
+  static const String appVersion = '1.1.0';
 
   /// HTTP timeouts.
   static const Duration requestTimeout = Duration(seconds: 20);

@@ -70,6 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ManifestScreen(
                 session: widget.session,
                 repository: widget.repository,
+                sync: widget.sync,
               ),
               QueueScreen(sync: widget.sync, session: widget.session),
               SettingsScreen(

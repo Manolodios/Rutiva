@@ -24,7 +24,7 @@ class DeviceClock {
   final Future<MonotonicReading> Function() read;
 
   static const MethodChannel _channel =
-      MethodChannel('com.manolodios.rutascan/clock');
+      MethodChannel('com.rutiva.app/clock');
   static final Stopwatch _fallback = Stopwatch()..start();
 
   /// Platform-backed clock. On Android uses the native monotonic clock and

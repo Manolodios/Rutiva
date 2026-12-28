@@ -16,8 +16,8 @@ export const DEMO_CREDENTIALS = {
 };
 
 export const APK_URLS = {
-  modern: "/uploads/RutaScan-Celular.apk",
-  legacy: "/uploads/RutaScan-Celular-32bits.apk",
+  modern: "/uploads/Rutiva-Celular.apk",
+  legacy: "/uploads/Rutiva-Celular-32bits.apk",
 };
 
 export const PRICING = {
