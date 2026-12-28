@@ -12,27 +12,23 @@
 
 ## Preparar el entorno
 
-Requisitos: **Python 3.12+**, **Node.js 20+**, y opcionalmente **Flutter 3.35+**
-(solo para la app móvil) y **Docker** (base de datos + Redis).
+Requisitos: **Rust (stable)**, **Node.js 22+**, y opcionalmente **Flutter 3.24+**
+(solo para la app móvil) y **Docker** (PostgreSQL + Redis).
 
 ```bash
-# 1) Backend
+# 1) Backend (Rust / Axum)
 cd backend
-python -m venv .venv
-.venv/Scripts/activate            # Windows
-pip install -r requirements.txt
-python -m scripts.init_db          # crea tablas y siembra la empresa demo
-uvicorn app.main:app --reload      # http://127.0.0.1:8000/docs
+cargo run                          # http://127.0.0.1:8000
 
-# 2) Panel web
+# 2) Panel web (React / Vite)
 cd dashboard
 npm install
 npm run dev                        # http://localhost:5173
 
-# 3) App de escritorio (Electron: abre el panel en su propia ventana)
+# 3) App de escritorio (Tauri v2: abre el panel con el backend embebido)
 cd desktop
 npm install
-npm start
+npx tauri dev
 ```
 
 Sin configurar nada, el backend usa **SQLite** y siembra una empresa de
@@ -44,8 +40,9 @@ Redis.
 ## Pruebas
 
 ```bash
-cd backend && pytest          # 73 pruebas, sin servicios externos (SQLite en memoria)
-cd dashboard && npm run build # el panel tiene que compilar sin errores
+cd backend && cargo clippy --all-targets -- -D warnings && cargo test --all-targets
+cd dashboard && npm run lint && npm test && npm run build
+cd desktop/src-tauri && cargo test
 ```
 
 Toda contribución debe: **pasar las pruebas**, **no romper el aislamiento
@@ -54,8 +51,8 @@ repositorio.
 
 ## Estilo
 
-- Python: 4 espacios, *type hints*, nombres en inglés y comentarios claros.
-- TypeScript/React: sigue lo que ya hay en `dashboard/src` (funciones, no clases).
+- Rust: `cargo fmt` y `cargo clippy --all-targets -- -D warnings`.
+- TypeScript/React: sigue lo que ya hay en `dashboard/src` (funciones, no clases) y pasa `npm run lint`.
 - Dart: `mobile/` usa el estilo estándar de `dart format`.
 - Mensajes de commit en imperativo y cortos (`Añade reporte de rechazos`).
 

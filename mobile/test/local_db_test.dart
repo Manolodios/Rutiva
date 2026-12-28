@@ -37,7 +37,7 @@ PendingScan _scan(
 PodPending _pod(String uuid, {String kind = 'signature'}) => PodPending(
       scanUuid: uuid,
       kind: kind,
-      localPath: '${Directory.systemTemp.path}\\pod_$uuid.png',
+      localPath: p.join(Directory.systemTemp.path, 'pod_$uuid.png'),
       createdAt: DateTime.utc(2026, 12, 15, 10).toIso8601String(),
     );
 

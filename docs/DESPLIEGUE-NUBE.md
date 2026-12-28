@@ -54,20 +54,20 @@ configuración (la misma que describe `render.yaml`):
 
 | Ajuste | Valor |
 | --- | --- |
-| Repositorio | `Manolodios/rutascan` (privado), rama `main` |
-| Runtime · plan · región | `python` · `free` · Virginia (misma región que Supabase) |
-| Build | `pip install -r backend/requirements.txt` |
-| Arranque | `cd backend && python -m scripts.init_db && uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Repositorio | `Manolodios/Rutiva`, rama `main` |
+| Runtime · plan · región | `docker` (`backend/Dockerfile`, Rust/Axum) · `free` · Virginia (misma región que Supabase) |
+| Build | Multi-stage Docker (`cargo build --release`) |
+| Arranque | Binario compilado `rutiva-backend` (crea/migra tablas al iniciar) |
 | Healthcheck | `/health` |
 | Auto-despliegue | activado: cada `push` a `main` reconstruye el sitio solo |
 | URL | <https://rutascan.onrender.com> (sitio) · <https://rutascan.onrender.com/app/> (panel) |
 | Panel del servicio | <https://dashboard.render.com/web/srv-dba060qjnfac73droohg> |
 
-Variables cargadas: `PYTHON_VERSION=3.12.7`, `ENVIRONMENT=production`,
-`SECRET_KEY` (aleatoria), `SEED_DEMO_DATA=true`, `DEMO_AUTO_REFRESH=true`,
-`DEMO_READ_ONLY=true`, `WEB_DIR=../web`, `UPLOAD_DIR=../uploads`, más `PLATFORM_API_KEY` y
-`DATABASE_URL` (los dos secretos viven en `CLAVES.txt`, secciones 6 y 7 — nunca
-en el repositorio).
+Variables cargadas: `ENVIRONMENT=production`, `SECRET_KEY` (aleatoria),
+`SEED_DEMO_DATA=true`, `DEMO_AUTO_REFRESH=true`, `DEMO_READ_ONLY=true`,
+`WEB_DIR=/app/web`, `LANDING_DIR=/app/landing`, `UPLOAD_DIR=/app/uploads`,
+más `PLATFORM_API_KEY`, `DATABASE_URL` y `REDIS_URL` (los secretos viven en
+`CLAVES.txt` — nunca en el repositorio).
 
 > 🔄 **La demo nunca se ve vacía.** Con `DEMO_AUTO_REFRESH=true`, cada arranque
 > y cada medianoche local (`America/Caracas`) corre las fechas del tenant de
@@ -285,11 +285,10 @@ además le avisa por correo si la web alguna vez se cae de verdad.
 | APK del celular | <https://rutascan.onrender.com/uploads/RutaScan-Celular.apk> |
 | Base de datos | Supabase `hkdustypbnkycrcctctg` (usuario dedicado `rutascan_app`) |
 | Esquema | `docs/supabase_schema.sql` (migraciones `rutascan_*`) |
-| Servicio Render | `rutascan` · `srv-dba060qjnfac73droohg` · python · free · Virginia |
+| Servicio Render | `rutascan` · `srv-dba060qjnfac73droohg` · docker (Rust/Axum) · free · Virginia |
 | Panel del servicio | <https://dashboard.render.com/web/srv-dba060qjnfac73droohg> |
-| Env obligatorias | `DATABASE_URL` y `PLATFORM_API_KEY` (ver `CLAVES.txt`, secciones 6-7) |
-| Env automáticas | `SECRET_KEY` (generada), `SEED_DEMO_DATA=true`, `DEMO_AUTO_REFRESH=true`, `DEMO_READ_ONLY=true`, `WEB_DIR=../web`, `UPLOAD_DIR=../uploads` |
-| Python | 3.12.7 (`PYTHON_VERSION`) |
-| Arranque | `cd backend && python -m scripts.init_db && uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Env obligatorias | `DATABASE_URL`, `PLATFORM_API_KEY` y `REDIS_URL` (ver `CLAVES.txt`) |
+| Env automáticas | `ENVIRONMENT=production`, `SECRET_KEY` (generada), `SEED_DEMO_DATA=true`, `DEMO_AUTO_REFRESH=true`, `DEMO_READ_ONLY=true`, `WEB_DIR=/app/web`, `LANDING_DIR=/app/landing`, `UPLOAD_DIR=/app/uploads` |
+| Arranque | Imagen Docker (`backend/Dockerfile`) → binario `rutiva-backend` |
 | Healthcheck | `/health` |
 | Keep-alive (que no duerma) | Principal: UptimeRobot cada 5 min (24/7, PC apagada) · respaldo: PC `MANTENER DESPIERTO.bat` · extra débil: GitHub Actions |

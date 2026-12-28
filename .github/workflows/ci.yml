@@ -74,5 +74,34 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Verificar lint (oxlint)
+        run: npm run lint
+
+      - name: Ejecutar pruebas unitarias
+        run: npm test
+
       - name: Compilar el panel
         run: npm run build
+
+  mobile:
+    name: Móvil · pruebas (Flutter)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar libsqlite3 (sqflite_common_ffi)
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Ejecutar pruebas
+        run: flutter test

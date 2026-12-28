@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:path/path.dart' as p;
 import 'package:rutiva/data/api_client.dart';
 import 'package:rutiva/data/local_db.dart';
 import 'package:rutiva/data/models.dart';
@@ -106,7 +107,7 @@ void main() {
   sqfliteFfiInit();
 
   final supportDir =
-      Directory('${Directory.systemTemp.path}\\rutiva_attach_test');
+      Directory(p.join(Directory.systemTemp.path, 'rutiva_attach_test'));
   supportDir.createSync(recursive: true);
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
@@ -579,7 +580,7 @@ void main() {
 
   test('un 404 al adjuntar evidencia huérfana borra la fila y el archivo',
       () async {
-    final file = File('${supportDir.path}\\pod_404_orphan.png')
+    final file = File(p.join(supportDir.path, 'pod_404_orphan.png'))
       ..writeAsBytesSync(podBytes);
     await db.addPodPending(
       PodPending(
@@ -623,7 +624,7 @@ void main() {
 
   test('un error no transitorio al subir evidencia conserva fila y archivo',
       () async {
-    final file = File('${supportDir.path}\\pod_402_keep.png')
+    final file = File(p.join(supportDir.path, 'pod_402_keep.png'))
       ..writeAsBytesSync(podBytes);
     await db.addPodPending(
       PodPending(

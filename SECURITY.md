@@ -20,7 +20,7 @@ quieres, te damos crédito público en la nota de la versión.
 
 Nos interesa especialmente:
 
-- Saltarse el **control de licencias** o el bloqueo por caducidad (`LicenseGuardMiddleware`).
+- Saltarse el **control de licencias** o el bloqueo por caducidad (`license_guard_middleware` y validaciones de licencia en `/api/v1/admin` y `/api/v1/driver`).
 - Acceder a datos de **otra empresa** (fallos de aislamiento multi-tenant).
 - Falsificar escaneos, GPS o firmas de entrega (el módulo anti-fraude).
 - Ejecutar código en el servidor, filtrar secretos o escalar privilegios.
@@ -34,19 +34,19 @@ demostración pública (datos de ejemplo, sin valor real).
 | Riesgo | Mitigación |
 | --- | --- |
 | Datos de otra empresa | `company_id` en todas las tablas + filtro en cada consulta |
-| PIN robado | PIN con *hash* bcrypt, bloqueo por cédula **y por IP** y tokens de corta vida (access 60 min, refresh rotado con tope de 30 días) |
+| PIN robado | PIN con *hash* bcrypt, bloqueo por cédula **y por IP** y tokens de corta vida (access 60 min, refresh rotado con tope de 30 días, revocación durable en `revoked_tokens`) |
 | App pirateada | Licencia por empresa, cupo de camiones y registro de dispositivos |
 | Panel sin pagar | Licencia vencida o suspendida ⇒ 402 en todo `/api/v1/admin` y `/api/v1/driver` (solo queda visible la pantalla de licencia) |
 | Conductor que no debe ver el negocio | `/api/v1/driver` es de solo lectura y filtra por el propio conductor; todo `/api/v1/admin` exige rol ADMIN/WAREHOUSE |
-| Fuerza bruta en la plataforma | Clave `X-Platform-Key` comparada con `secrets.compare_digest` (tiempo constante) y límite por IP: 5 fallos bloquean la conexión 15 min |
+| Fuerza bruta en la plataforma | Clave `X-Platform-Key` comparada en tiempo constante (`subtle::ConstantTimeEq`) y límite por IP: 5 fallos bloquean la conexión 15 min |
 | GPS falso | Detección de ubicación simulada y velocidad imposible |
 | Escaneos falsos | `scan_uuid` único (idempotencia) y verificación contra el manifiesto |
 | Reloj manipulado | Desfase de marca de tiempo > 10 min ⇒ evento de seguridad |
 | Fórmulas maliciosas en Excel | Celdas de texto que empiezan por `= + - @` se exportan como texto |
-| Archivos subidos | Solo imágenes (PNG/JPEG/WEBP), tamaño máximo; las evidencias se guardan como bytes en la base y se sirven por UUID aleatorio |
-| Inyección SQL | ORM de SQLAlchemy; ninguna consulta arma SQL con texto del usuario |
+| Archivos subidos | Solo imágenes (PNG/JPEG/WEBP), tamaño máximo; se recodifican/normalizan en el servidor, se guardan como bytes en la base y se sirven por UUID aleatorio |
+| Inyección SQL | Consultas parametrizadas con `SQLx` (`$1`, `$2`, ...); ninguna consulta concatena texto del usuario |
 | XSS | React escapa por defecto; los popups del mapa se escapan a mano |
-| Mala configuración | Cabeceras `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` y HSTS; Swagger apagado en producción |
+| Mala configuración | Cabeceras `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` y HSTS; validación obligatoria de `SECRET_KEY` y `PLATFORM_API_KEY` al arrancar en producción |
 
 ## Limitaciones conocidas
 
@@ -56,12 +56,13 @@ Son decisiones conscientes para esta etapa, no fallos ocultos:
    `/api/v1/pod/<uuid>`. El UUID es aleatorio (≈ 122 bits), así que la URL no
    se adivina, pero quien tenga el enlace puede abrirla mientras viva en la
    caché privada del navegador (1 día, revalidación por ETag). Mitigación
-   futura: URLs firmadas con caducidad. Al adjuntarlas, el servidor sí exige
-   que la evidencia sea de la misma empresa que el escaneo.
+   futura: almacenamiento en Object Storage con URLs firmadas con caducidad. Al
+   adjuntarlas, el servidor sí exige que la evidencia sea de la misma empresa
+   que el escaneo.
 2. **La empresa de demostración es pública.** Sus credenciales están
    publicadas, así que en producción es de **solo lectura** (cualquier
-   escritura se responde 403); sus datos se reparan en un minuto con
-   `backend/scripts/reseed_demo.py`.
+   escritura se responde 403); sus fechas se refrescan automáticamente al
+   arrancar y cada medianoche (`DEMO_AUTO_REFRESH=true`).
 3. **El token de sesión vive en `localStorage`.** Es el patrón habitual en una
    SPA; un XSS lo podría leer. La CSP permite solo el mismo origen (Leaflet
    viaja en el bundle, sin `eval` ni CDNs); `'unsafe-inline'` se conserva por
