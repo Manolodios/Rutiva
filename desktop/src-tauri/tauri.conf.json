@@ -36,8 +36,10 @@
         "displayLanguageSelector": false,
         "installMode": "perMachine",
         "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "sidebarImage": "windows/sidebar.bmp",
         "headerImage": "windows/header.bmp",
+        "uninstallerHeaderImage": "windows/header.bmp",
         "startMenuFolder": "Rutiva",
         "compression": "lzma",
         "installerHooks": "./windows/hooks.nsh"
