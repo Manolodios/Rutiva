@@ -110,6 +110,9 @@
   .feature-sheet {
     position: sticky;
     top: calc(80px + var(--sheet-index, 0) * 68px);
+    /* position: sticky crea un stacking context; sin z-index propio el
+       contenido .shell (z-20) queda atrapado bajo MagnetLines (z-10). */
+    z-index: 20;
   }
 }
 
