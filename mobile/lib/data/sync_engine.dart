@@ -542,9 +542,14 @@ class SyncEngine extends ChangeNotifier {
       failedCount = 0;
       podPendingCount = 0;
     } else {
-      pendingCount = await db.countPending(owner);
-      failedCount = await db.countFailed(owner);
-      podPendingCount = await db.countPodPending(owner);
+      final counts = await Future.wait([
+        db.countPending(owner),
+        db.countFailed(owner),
+        db.countPodPending(owner),
+      ]);
+      pendingCount = counts[0];
+      failedCount = counts[1];
+      podPendingCount = counts[2];
     }
     notifyListeners();
   }

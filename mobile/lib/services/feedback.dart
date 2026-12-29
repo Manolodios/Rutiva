@@ -28,36 +28,58 @@ class FeedbackService {
   String? _successPath;
   String? _errorPath;
   bool _vibratorAvailable = false;
+  Future<void>? _initFuture;
 
-  Future<void> init() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      _successPath = '${dir.path}/rs_beep_ok.wav';
-      _errorPath = '${dir.path}/rs_beep_err.wav';
-      await File(_successPath!).writeAsBytes(_synthesizeWav(_successHz, _successMs));
-      await File(_errorPath!).writeAsBytes(_synthesizeWav(_errorHz, _errorMs));
-      final player = AudioPlayer();
-      await player.setReleaseMode(ReleaseMode.stop);
-      _player = player;
-    } catch (_) {
-      _player = null; // audio is best-effort, never block scanning
+  Future<void> init() => _initFuture ??= _initInternal();
+
+  Future<void> _initInternal() async {
+    Future<void> initAudio() async {
+      try {
+        final dir = await getTemporaryDirectory();
+        _successPath = '${dir.path}/rs_beep_ok.wav';
+        _errorPath = '${dir.path}/rs_beep_err.wav';
+        final okFile = File(_successPath!);
+        final errFile = File(_errorPath!);
+        await Future.wait([
+          okFile.exists().then((exists) async {
+            if (!exists) {
+              await okFile.writeAsBytes(_synthesizeWav(_successHz, _successMs));
+            }
+          }),
+          errFile.exists().then((exists) async {
+            if (!exists) {
+              await errFile.writeAsBytes(_synthesizeWav(_errorHz, _errorMs));
+            }
+          }),
+        ]);
+        final player = AudioPlayer();
+        await player.setReleaseMode(ReleaseMode.stop);
+        _player = player;
+      } catch (_) {
+        _player = null; // audio is best-effort, never block scanning
+      }
     }
-    try {
-      _vibratorAvailable = await Vibration.hasVibrator();
-    } catch (_) {
-      _vibratorAvailable = false;
+
+    Future<void> initVibrator() async {
+      try {
+        _vibratorAvailable = await Vibration.hasVibrator();
+      } catch (_) {
+        _vibratorAvailable = false;
+      }
     }
+
+    await Future.wait([initAudio(), initVibrator()]);
   }
 
-  Future<void> success() async {
-    await _play(_successPath);
-    await _vibrate(120);
-  }
+  Future<void> success() => Future.wait([
+        _play(_successPath),
+        _vibrate(120),
+      ]);
 
-  Future<void> error() async {
-    await _play(_errorPath);
-    await _vibrate(500);
-  }
+  Future<void> error() => Future.wait([
+        _play(_errorPath),
+        _vibrate(500),
+      ]);
 
   Future<void> tap() => _vibrate(30);
 

@@ -39,11 +39,51 @@ class Repository {
     }
   }
 
+  Future<ManifestData>? _inFlightManifest;
+  String? _inFlightManifestKey;
+
+  static String? _ownerKey(QueueOwner? owner) => owner == null
+      ? null
+      : '${owner.userId}\u0000${owner.licenseKey}\u0000${owner.serverUrl}';
+
+  /// Returns the owner-scoped locally cached manifest, if any, without hitting
+  /// the network.
+  Future<ManifestData?> cachedManifest() async {
+    final owner = QueueOwner.fromSession(session);
+    if (owner == null) return null;
+    final cached = await db.cachedManifest(owner: owner);
+    return ManifestData.tryParse(cached);
+  }
+
   /// Today's manifest. Falls back to the last cached copy when offline.
   /// The cache is scoped to the current queue owner, so a profile switch can
   /// never surface the previous driver's manifest (or its route id).
-  Future<ManifestData> fetchManifest() async {
+  ///
+  /// Concurrent calls for the same owner share a single in-flight request.
+  Future<ManifestData> fetchManifest() {
     final owner = QueueOwner.fromSession(session);
+    final key = _ownerKey(owner);
+    final existing = _inFlightManifest;
+    if (existing != null && _inFlightManifestKey == key) {
+      return existing;
+    }
+
+    late final Future<ManifestData> future;
+    future = _fetchManifestUncached(owner, () {
+      if (identical(_inFlightManifest, future)) {
+        _inFlightManifest = null;
+        _inFlightManifestKey = null;
+      }
+    });
+    _inFlightManifest = future;
+    _inFlightManifestKey = key;
+    return future;
+  }
+
+  Future<ManifestData> _fetchManifestUncached(
+    QueueOwner? owner,
+    void Function() onDone,
+  ) async {
     try {
       final response = await api.getJson('/api/v1/mobile/routes/today');
       if (owner != null) {
@@ -57,6 +97,8 @@ class Repository {
         if (data != null) return data;
       }
       rethrow;
+    } finally {
+      onDone();
     }
   }
 

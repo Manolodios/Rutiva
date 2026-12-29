@@ -71,9 +71,9 @@ class _SplashScreenState extends State<SplashScreen> {
         _checking = true;
         _blocked = SplashBlockReason.none;
       });
+    } else {
+      await Future<void>.delayed(Duration.zero);
     }
-
-    await Future<void>.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
 
     if (!widget.session.isLoggedIn) {

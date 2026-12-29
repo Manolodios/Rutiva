@@ -148,4 +148,30 @@ void main() {
     expect(session.clockOffsetMs, isNotNull);
     expect(session.graceExpiresAt, server.add(const Duration(days: 3)));
   });
+
+  test('llamadas concurrentes a fetchManifest comparten una sola petición HTTP',
+      () async {
+    var calls = 0;
+    final repository = Repository(
+      api: ApiClient(
+        session,
+        MockClient((request) async {
+          calls++;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return http.Response(_manifestPayload('route-dedup'), 200);
+        }),
+      ),
+      session: session,
+      db: db,
+    );
+
+    final results = await Future.wait([
+      repository.fetchManifest(),
+      repository.fetchManifest(),
+    ]);
+
+    expect(calls, 1);
+    expect(results[0].routeId, 'route-dedup');
+    expect(results[1].routeId, 'route-dedup');
+  });
 }

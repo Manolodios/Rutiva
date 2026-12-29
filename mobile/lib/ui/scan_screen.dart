@@ -85,6 +85,7 @@ class _ScanScreenState extends State<ScanScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(LocationService.warmUp());
     final initial = widget.initialCode?.trim();
     if (initial != null && initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -198,7 +199,7 @@ class _ScanScreenState extends State<ScanScreen> {
         rejectionReason: reasonCode,
         rejectionNotes: notes,
       );
-      await FeedbackService.instance.success();
+      unawaited(FeedbackService.instance.success());
       if (!mounted) return;
 
       final label = switch (widget.action) {
@@ -229,7 +230,7 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _fail(String message) async {
-    await FeedbackService.instance.error();
+    unawaited(FeedbackService.instance.error());
     if (!mounted) return;
     setState(() {
       _flash = AppColors.danger;

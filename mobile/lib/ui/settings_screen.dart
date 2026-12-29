@@ -9,8 +9,10 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../data/session_store.dart';
 import '../data/sync_engine.dart';
+import '../services/update_checker.dart';
 import 'login_screen.dart';
 import 'server_url_dialog.dart';
+import 'update_dialog.dart';
 import 'widgets.dart';
 
 /// Account, license, device and server information + logout.
@@ -34,6 +36,25 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _checking = false;
+  bool _checkingUpdate = false;
+
+  Future<void> _checkForUpdate() async {
+    setState(() => _checkingUpdate = true);
+    try {
+      final update = await UpdateChecker.checkForUpdate();
+      if (!mounted) return;
+      if (update != null) {
+        await showUpdateDialog(context, update);
+      } else {
+        _snack(
+          'Ya tienes la última versión disponible (v${AppConfig.appVersion}).',
+          ok: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
 
   Future<void> _refreshLicense() async {
     setState(() => _checking = true);
@@ -385,13 +406,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _row('ID de dispositivo', session.deviceUuid ?? '—'),
               _row('Versión de app', AppConfig.appVersion),
               _row('Servidor', session.effectiveServerUrl),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: _editServer,
-                  icon: const Icon(Icons.edit, size: 16),
-                  label: const Text('Cambiar dirección'),
-                ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _checkingUpdate ? null : _checkForUpdate,
+                      icon: const Icon(Icons.system_update_rounded, size: 17),
+                      label: Text(
+                        _checkingUpdate ? 'Buscando…' : 'Buscar versión',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: _editServer,
+                    icon: const Icon(Icons.edit, size: 16),
+                    label: const Text('Servidor'),
+                  ),
+                ],
               ),
             ],
           ),

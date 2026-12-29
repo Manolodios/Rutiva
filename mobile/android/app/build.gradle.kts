@@ -52,6 +52,15 @@ android {
 
     buildTypes {
         release {
+            // Enable R8 code optimization and resource shrinking for smaller,
+            // faster-starting release APKs.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+
             // Google Play rejects debug-signed releases, and anyone with the
             // public debug keystore could sign an APK Android accepts as an
             // update. Sign only with the real key; leave it unsigned otherwise.

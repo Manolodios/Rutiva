@@ -1,5 +1,7 @@
 package com.rutiva.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
@@ -36,6 +38,34 @@ class MainActivity : FlutterActivity() {
                             "bootCount" to bootCount,
                         ),
                     )
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.rutiva.app/system",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "is64Bit" -> {
+                    result.success(Build.SUPPORTED_64_BIT_ABIS.isNotEmpty())
+                }
+                "openUrl" -> {
+                    val raw = call.argument<String>("url")?.trim()
+                    if (raw == null || (!raw.startsWith("https://") && !raw.startsWith("http://"))) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(raw)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
                 }
                 else -> result.notImplemented()
             }

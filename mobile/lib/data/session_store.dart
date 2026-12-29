@@ -97,26 +97,35 @@ class SessionStore {
   }
 
   Future<void> load() async {
-    licenseKey = await _read(_kLicenseKey);
-    deviceUuid = await _read(_kDeviceUuid);
-    accessToken = await _read(_kAccessToken);
-    refreshToken = await _read(_kRefreshToken);
-    accessExpiresAt = _parseDate(await _read(_kAccessExpiresAt));
-    user = StoredUser.tryParse(await _read(_kUserJson));
-    companyName = await _read(_kCompanyName);
-    licenseStatus = await _read(_kLicenseStatus);
-    licenseJson = await _read(_kLicenseJson);
-    graceToken = await _read(_kGraceToken);
-    graceExpiresAt = _parseDate(await _read(_kGraceExpiresAt));
-    lastLicenseCheckAt = _parseDate(await _read(_kLastLicenseCheck));
-    serverUrl = await _read(_kServerUrl);
-    themeMode = await _read(_kThemeMode);
-    clockServerUtc = _parseDate(await _read(_kClockServerUtc));
-    clockElapsedMs = _parseInt(await _read(_kClockElapsedMs));
-    clockBootCount = _parseInt(await _read(_kClockBootCount));
-    clockOffsetMs = _parseInt(await _read(_kClockOffsetMs));
-    clockHighWaterUtc = _parseDate(await _read(_kClockHighWater));
-    deviceWallHighWaterUtc = _parseDate(await _read(_kDeviceWallHighWater));
+    Map<String, String>? all;
+    try {
+      all = await _storage.readAll();
+    } catch (_) {
+      all = null;
+    }
+    Future<String?> getKey(String key) async =>
+        all != null ? all[key] : await _read(key);
+
+    licenseKey = await getKey(_kLicenseKey);
+    deviceUuid = await getKey(_kDeviceUuid);
+    accessToken = await getKey(_kAccessToken);
+    refreshToken = await getKey(_kRefreshToken);
+    accessExpiresAt = _parseDate(await getKey(_kAccessExpiresAt));
+    user = StoredUser.tryParse(await getKey(_kUserJson));
+    companyName = await getKey(_kCompanyName);
+    licenseStatus = await getKey(_kLicenseStatus);
+    licenseJson = await getKey(_kLicenseJson);
+    graceToken = await getKey(_kGraceToken);
+    graceExpiresAt = _parseDate(await getKey(_kGraceExpiresAt));
+    lastLicenseCheckAt = _parseDate(await getKey(_kLastLicenseCheck));
+    serverUrl = await getKey(_kServerUrl);
+    themeMode = await getKey(_kThemeMode);
+    clockServerUtc = _parseDate(await getKey(_kClockServerUtc));
+    clockElapsedMs = _parseInt(await getKey(_kClockElapsedMs));
+    clockBootCount = _parseInt(await getKey(_kClockBootCount));
+    clockOffsetMs = _parseInt(await getKey(_kClockOffsetMs));
+    clockHighWaterUtc = _parseDate(await getKey(_kClockHighWater));
+    deviceWallHighWaterUtc = _parseDate(await getKey(_kDeviceWallHighWater));
   }
 
   Future<void> setLicenseKey(String value) async {
@@ -125,6 +134,7 @@ class SessionStore {
   }
 
   Future<void> setDeviceUuid(String value) async {
+    if (deviceUuid == value) return;
     deviceUuid = value;
     await _write(_kDeviceUuid, value);
   }
@@ -177,31 +187,35 @@ class SessionStore {
 
   /// Applies the body of POST /auth/login (a TokenPair).
   Future<void> saveLogin(Map<String, dynamic> response) async {
-    await _applyTokenPair(response);
+    final writes = <Future<void>>[_applyTokenPair(response)];
     final userRaw = response['user'];
     if (userRaw is Map<String, dynamic>) {
       user = StoredUser.fromJson(userRaw);
-      await _write(_kUserJson, user!.toJsonString());
+      writes.add(_write(_kUserJson, user!.toJsonString()));
     }
     final companyRaw = response['company'];
     if (companyRaw is Map<String, dynamic>) {
       companyName = companyRaw['name'] as String?;
-      await _write(_kCompanyName, companyName);
+      writes.add(_write(_kCompanyName, companyName));
     }
+    await Future.wait(writes);
   }
 
   /// Applies the body of POST /auth/refresh (rotation: new token pair).
   Future<void> updateTokens(Map<String, dynamic> response) async {
-    await _applyTokenPair(response);
+    final writes = <Future<void>>[_applyTokenPair(response)];
     final licRaw = response['license'];
     if (licRaw is Map<String, dynamic>) {
       licenseStatus = licRaw['subscription_status'] as String?;
       licenseJson = jsonEncode(licRaw);
       lastLicenseCheckAt = DateTime.now().toUtc();
-      await _write(_kLicenseStatus, licenseStatus);
-      await _write(_kLicenseJson, licenseJson);
-      await _write(_kLastLicenseCheck, lastLicenseCheckAt!.toIso8601String());
+      writes.addAll([
+        _write(_kLicenseStatus, licenseStatus),
+        _write(_kLicenseJson, licenseJson),
+        _write(_kLastLicenseCheck, lastLicenseCheckAt!.toIso8601String()),
+      ]);
     }
+    await Future.wait(writes);
   }
 
   /// Applies the body of POST /api/v1/mobile/heartbeat.
@@ -214,21 +228,24 @@ class SessionStore {
     MonotonicReading? reading,
     DateTime? deviceNow,
   }) async {
+    final writes = <Future<void>>[];
     final licRaw = response['license'];
     if (licRaw is Map<String, dynamic>) {
       licenseStatus = licRaw['subscription_status'] as String?;
       licenseJson = jsonEncode(licRaw);
-      await _write(_kLicenseStatus, licenseStatus);
-      await _write(_kLicenseJson, licenseJson);
+      writes.addAll([
+        _write(_kLicenseStatus, licenseStatus),
+        _write(_kLicenseJson, licenseJson),
+      ]);
     }
     final token = response['grace_token'] as String?;
     final expiresAt = response['grace_expires_at'] as String?;
     if (token != null && token.isNotEmpty) {
       graceToken = token;
       graceExpiresAt = DateTime.tryParse(expiresAt ?? '')?.toUtc();
-      await _write(_kGraceToken, token);
+      writes.add(_write(_kGraceToken, token));
       if (graceExpiresAt != null) {
-        await _write(_kGraceExpiresAt, graceExpiresAt!.toIso8601String());
+        writes.add(_write(_kGraceExpiresAt, graceExpiresAt!.toIso8601String()));
       }
     }
     final serverTime =
@@ -241,15 +258,18 @@ class SessionStore {
       clockOffsetMs = serverTime.difference(device).inMilliseconds;
       clockHighWaterUtc = serverTime;
       deviceWallHighWaterUtc = device;
-      await _write(_kClockServerUtc, serverTime.toIso8601String());
-      await _write(_kClockElapsedMs, clockElapsedMs?.toString());
-      await _write(_kClockBootCount, clockBootCount?.toString());
-      await _write(_kClockOffsetMs, clockOffsetMs?.toString());
-      await _write(_kClockHighWater, serverTime.toIso8601String());
-      await _write(_kDeviceWallHighWater, device.toIso8601String());
+      writes.addAll([
+        _write(_kClockServerUtc, serverTime.toIso8601String()),
+        _write(_kClockElapsedMs, clockElapsedMs?.toString()),
+        _write(_kClockBootCount, clockBootCount?.toString()),
+        _write(_kClockOffsetMs, clockOffsetMs?.toString()),
+        _write(_kClockHighWater, serverTime.toIso8601String()),
+        _write(_kDeviceWallHighWater, device.toIso8601String()),
+      ]);
     }
     lastLicenseCheckAt = DateTime.now().toUtc();
-    await _write(_kLastLicenseCheck, lastLicenseCheckAt!.toIso8601String());
+    writes.add(_write(_kLastLicenseCheck, lastLicenseCheckAt!.toIso8601String()));
+    await Future.wait(writes);
   }
 
   /// Persists the highest server/device times observed so a later clock
@@ -258,14 +278,15 @@ class SessionStore {
     DateTime? serverUtc,
     DateTime? deviceWallUtc,
   }) async {
+    final writes = <Future<void>>[];
     if (serverUtc != null &&
         (clockHighWaterUtc == null ||
             serverUtc.toUtc().isAfter(clockHighWaterUtc!.toUtc()))) {
       clockHighWaterUtc = serverUtc.toUtc();
-      await _write(
+      writes.add(_write(
         _kClockHighWater,
         clockHighWaterUtc!.toIso8601String(),
-      );
+      ));
     }
     if (deviceWallUtc != null &&
         (deviceWallHighWaterUtc == null ||
@@ -273,10 +294,13 @@ class SessionStore {
                 .toUtc()
                 .isAfter(deviceWallHighWaterUtc!.toUtc()))) {
       deviceWallHighWaterUtc = deviceWallUtc.toUtc();
-      await _write(
+      writes.add(_write(
         _kDeviceWallHighWater,
         deviceWallHighWaterUtc!.toIso8601String(),
-      );
+      ));
+    }
+    if (writes.isNotEmpty) {
+      await Future.wait(writes);
     }
   }
 
@@ -297,20 +321,22 @@ class SessionStore {
     clockOffsetMs = null;
     clockHighWaterUtc = null;
     deviceWallHighWaterUtc = null;
-    await _delete(_kAccessToken);
-    await _delete(_kRefreshToken);
-    await _delete(_kAccessExpiresAt);
-    await _delete(_kUserJson);
-    await _delete(_kGraceToken);
-    await _delete(_kGraceExpiresAt);
-    await _delete(_kLicenseStatus);
-    await _delete(_kLicenseJson);
-    await _delete(_kClockServerUtc);
-    await _delete(_kClockElapsedMs);
-    await _delete(_kClockBootCount);
-    await _delete(_kClockOffsetMs);
-    await _delete(_kClockHighWater);
-    await _delete(_kDeviceWallHighWater);
+    await Future.wait([
+      _delete(_kAccessToken),
+      _delete(_kRefreshToken),
+      _delete(_kAccessExpiresAt),
+      _delete(_kUserJson),
+      _delete(_kGraceToken),
+      _delete(_kGraceExpiresAt),
+      _delete(_kLicenseStatus),
+      _delete(_kLicenseJson),
+      _delete(_kClockServerUtc),
+      _delete(_kClockElapsedMs),
+      _delete(_kClockBootCount),
+      _delete(_kClockOffsetMs),
+      _delete(_kClockHighWater),
+      _delete(_kDeviceWallHighWater),
+    ]);
   }
 
   Future<void> _applyTokenPair(Map<String, dynamic> response) async {
@@ -318,29 +344,34 @@ class SessionStore {
     refreshToken = response['refresh_token'] as String?;
     final expiresIn = ((response['expires_in'] as num?) ?? 3600).toInt();
     accessExpiresAt = DateTime.now().toUtc().add(Duration(seconds: expiresIn));
-    await _write(_kAccessToken, accessToken);
-    await _write(_kRefreshToken, refreshToken);
-    await _write(_kAccessExpiresAt, accessExpiresAt!.toIso8601String());
+    final writes = <Future<void>>[
+      _write(_kAccessToken, accessToken),
+      _write(_kRefreshToken, refreshToken),
+      _write(_kAccessExpiresAt, accessExpiresAt!.toIso8601String()),
+    ];
 
     final grace = response['grace_token'] as String?;
     final graceExp = response['grace_expires_at'] as String?;
     if (grace != null && grace.isNotEmpty) {
       graceToken = grace;
       graceExpiresAt = DateTime.tryParse(graceExp ?? '')?.toUtc();
-      await _write(_kGraceToken, grace);
+      writes.add(_write(_kGraceToken, grace));
       if (graceExpiresAt != null) {
-        await _write(_kGraceExpiresAt, graceExpiresAt!.toIso8601String());
+        writes.add(_write(_kGraceExpiresAt, graceExpiresAt!.toIso8601String()));
       }
     }
     final licRaw = response['license'];
     if (licRaw is Map<String, dynamic>) {
       licenseStatus = licRaw['subscription_status'] as String?;
       licenseJson = jsonEncode(licRaw);
-      await _write(_kLicenseStatus, licenseStatus);
-      await _write(_kLicenseJson, licenseJson);
+      writes.addAll([
+        _write(_kLicenseStatus, licenseStatus),
+        _write(_kLicenseJson, licenseJson),
+      ]);
     }
     lastLicenseCheckAt = DateTime.now().toUtc();
-    await _write(_kLastLicenseCheck, lastLicenseCheckAt!.toIso8601String());
+    writes.add(_write(_kLastLicenseCheck, lastLicenseCheckAt!.toIso8601String()));
+    await Future.wait(writes);
   }
 
   Future<String?> _read(String key) async {

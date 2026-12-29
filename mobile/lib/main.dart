@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -14,20 +16,27 @@ import 'services/feedback.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await initializeDateFormatting('es');
     final session = SessionStore.instance;
-    await session.load();
+    await Future.wait([
+      initializeDateFormatting('es'),
+      session.load(),
+    ]);
     ThemeController.instance.hydrate(session.themeMode);
-    await FeedbackService.instance.init();
 
-    final deviceUuid = await DeviceIdService.getOrCreate();
-    await session.setDeviceUuid(deviceUuid);
+    if (session.deviceUuid == null || session.deviceUuid!.length < 8) {
+      final deviceUuid = await DeviceIdService.getOrCreate();
+      await session.setDeviceUuid(deviceUuid);
+    }
 
     final db = LocalDb.instance;
     final api = ApiClient(session);
     final repository = Repository(api: api, session: session, db: db);
     final sync = SyncEngine(api: api, db: db);
-    await sync.start();
+
+    // Defer audio/vibration setup and background sync startup so the first
+    // Flutter frame renders immediately without blocking on disk/SQLite I/O.
+    unawaited(FeedbackService.instance.init());
+    unawaited(sync.start());
 
     runApp(
       RutivaApp(

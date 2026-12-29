@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -7,10 +9,12 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../data/session_store.dart';
 import '../data/sync_engine.dart';
+import '../services/update_checker.dart';
 import 'manifest_screen.dart';
 import 'queue_screen.dart';
 import 'scan_screen.dart';
 import 'settings_screen.dart';
+import 'update_dialog.dart';
 import 'widgets.dart';
 
 /// Driver/warehouse shell: giant scan actions + manifest, queue and settings.
@@ -33,7 +37,24 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static bool _checkedUpdateThisSession = false;
+
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_checkedUpdateThisSession) {
+      _checkedUpdateThisSession = true;
+      unawaited(_checkForUpdate());
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    final update = await UpdateChecker.checkForUpdate();
+    if (update == null || !mounted) return;
+    await showUpdateDialog(context, update);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +201,15 @@ class _HomeTabState extends State<_HomeTab> {
   @override
   void initState() {
     super.initState();
+    _hydrateCache();
     _manifestFuture = _loadManifest();
+  }
+
+  Future<void> _hydrateCache() async {
+    final cached = await widget.repository.cachedManifest();
+    if (mounted && _manifest == null && cached != null) {
+      setState(() => _manifest = cached);
+    }
   }
 
   Future<ManifestData?> _loadManifest() =>
@@ -250,7 +279,7 @@ class _HomeTabState extends State<_HomeTab> {
                     ),
                   )
                 : null,
-            child: _RouteSummary(future: _manifestFuture),
+            child: _RouteSummary(future: _manifestFuture, cached: _manifest),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
@@ -462,22 +491,24 @@ class _WelcomeCard extends StatelessWidget {
 }
 
 class _RouteSummary extends StatelessWidget {
-  const _RouteSummary({required this.future});
+  const _RouteSummary({required this.future, this.cached});
 
   final Future<ManifestData?> future;
+  final ManifestData? cached;
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<ManifestData?>(
       future: future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        final manifest = snapshot.data ?? cached;
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            manifest == null) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: Center(child: CircularProgressIndicator()),
           );
         }
-        final manifest = snapshot.data;
         if (manifest == null) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),

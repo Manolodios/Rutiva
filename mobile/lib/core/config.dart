@@ -15,7 +15,13 @@ class AppConfig {
   );
 
   /// Sent as X-App-Version; keep in sync with pubspec `version`.
-  static const String appVersion = '1.1.0';
+  static const String appVersion = '1.1.1';
+
+  /// GitHub Releases endpoint used to check for newer APK versions.
+  static const String releasesApiUrl = String.fromEnvironment(
+    'RELEASES_API_URL',
+    defaultValue: 'https://api.github.com/repos/Manolodios/Rutiva/releases/latest',
+  );
 
   /// HTTP timeouts.
   static const Duration requestTimeout = Duration(seconds: 20);

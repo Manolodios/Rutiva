@@ -45,8 +45,93 @@ class LocationService {
     return accuracy;
   }
 
-  /// High-accuracy fix; falls back to the last known position on timeout.
-  static Future<ScanLocation> capture() async {
+  static const Duration defaultMaxCacheAge = Duration(seconds: 12);
+
+  static Position? _cachedPosition;
+  static DateTime? _cachedAt;
+  static Future<Position?>? _inFlightFix;
+
+  /// Clears the in-memory GPS cache (e.g. on logout or in tests).
+  static void clearCache() {
+    _cachedPosition = null;
+    _cachedAt = null;
+  }
+
+  /// Best-effort GPS pre-warm when the scanner opens so the first scan does
+  /// not wait for a cold GPS fix. Never throws or requests permissions.
+  static Future<void> warmUp() async {
+    try {
+      if (_freshCachedPosition(defaultMaxCacheAge) != null) return;
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) return;
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        return;
+      }
+      await _fetchPosition();
+    } catch (_) {
+      // Best-effort pre-warm; capture() will handle errors when scanning.
+    }
+  }
+
+  static Position? _freshCachedPosition(Duration maxAge) {
+    final pos = _cachedPosition;
+    final at = _cachedAt;
+    if (pos == null || at == null || pos.isMocked) return null;
+    if (DateTime.now().difference(at) > maxAge) return null;
+    return pos;
+  }
+
+  static Future<Position?> _fetchPosition() {
+    final existing = _inFlightFix;
+    if (existing != null) return existing;
+
+    late final Future<Position?> future;
+    future = () async {
+      try {
+        Position? position;
+        try {
+          position = await Geolocator.getCurrentPosition(
+            desiredAccuracy: LocationAccuracy.high,
+            timeLimit: const Duration(seconds: 25),
+          );
+        } on TimeoutException {
+          position = await Geolocator.getLastKnownPosition();
+        }
+        if (position != null && !position.isMocked) {
+          _cachedPosition = position;
+          _cachedAt = DateTime.now();
+        }
+        return position;
+      } finally {
+        if (identical(_inFlightFix, future)) {
+          _inFlightFix = null;
+        }
+      }
+    }();
+
+    _inFlightFix = future;
+    return future;
+  }
+
+  /// High-accuracy fix; reuses a very recent non-mocked fix when scanning
+  /// multiple packages in a row, and falls back to the last known position on
+  /// timeout.
+  static Future<ScanLocation> capture({
+    Duration maxCacheAge = defaultMaxCacheAge,
+  }) async {
+    final cached = _freshCachedPosition(maxCacheAge);
+    if (cached != null) {
+      return ScanLocation(
+        latitude: cached.latitude,
+        longitude: cached.longitude,
+        accuracy: normalizeAccuracy(cached.accuracy),
+        isMocked: cached.isMocked,
+        capturedAtUtc: DateTime.now().toUtc(),
+      );
+    }
+
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       throw LocationException(
@@ -67,15 +152,7 @@ class LocationService {
       );
     }
 
-    Position? position;
-    try {
-      position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 25),
-      );
-    } on TimeoutException {
-      position = await Geolocator.getLastKnownPosition();
-    }
+    final position = await _fetchPosition();
     if (position == null) {
       throw LocationException(
         'No se pudo obtener la ubicación. Intente de nuevo.',
