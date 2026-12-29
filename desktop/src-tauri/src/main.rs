@@ -1,46 +1,102 @@
 //! Rutiva desktop application (Tauri v2 / Rust).
 //!
-//! Opens the Rutiva web panel in a native desktop window, automatically starts
-//! the Rust backend (`rutiva-backend`) if not already running, and stops it cleanly
-//! when the application closes.
+//! Lightweight native desktop client that connects directly to the cloud Rutiva
+//! server so office staff and Android drivers share the same live database,
+//! licenses, and real-time fleet tracking — with no local backend binary.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod backend;
 mod updater;
 
+use std::env;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::webview::NewWindowResponse;
-use tauri::{Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
-use crate::backend::{
-    BackendProcess, HOME_URL, PORT, find_backend_binary, find_project, health_check,
-};
 use crate::updater::{
     CURRENT_VERSION, SharedUpdater, UpdateInfo, UpdateProgress, download_and_install,
     fetch_latest_release,
 };
 
+const DEFAULT_SERVER_URL: &str = "https://rutascan.onrender.com";
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(90);
+const SLOW_HINT_AFTER: Duration = Duration::from_secs(5);
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 enum StartupState {
-    Loading,
-    Missing { searched: String },
-    Failed { message: String },
+    Connecting { server_url: String, slow: bool },
+    Failed { server_url: String, message: String },
     Ready,
 }
 
 struct SharedStartup(Mutex<StartupState>);
-struct SharedBackend(Arc<BackendProcess>);
+struct SharedServerUrl(Url);
+struct ConnectingGuard(Arc<AtomicBool>);
+
+/// Normalize a raw server URL (trim whitespace & trailing slashes) and parse it.
+fn parse_server_url(raw: &str) -> Option<Url> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let parsed = Url::parse(trimmed).ok()?;
+    match parsed.scheme() {
+        "http" | "https" if parsed.host_str().is_some() => Some(parsed),
+        _ => None,
+    }
+}
+
+/// Resolve the Rutiva server URL from runtime `RUTIVA_SERVER_URL`, compile-time
+/// `RUTIVA_SERVER_URL`, or the production default.
+fn resolve_server_url() -> Url {
+    if let Ok(runtime) = env::var("RUTIVA_SERVER_URL")
+        && let Some(url) = parse_server_url(&runtime)
+    {
+        return url;
+    }
+    if let Some(compile_time) = option_env!("RUTIVA_SERVER_URL")
+        && let Some(url) = parse_server_url(compile_time)
+    {
+        return url;
+    }
+    Url::parse(DEFAULT_SERVER_URL).expect("valid DEFAULT_SERVER_URL")
+}
+
+fn server_home_url(base: &Url) -> Url {
+    let mut url = base.clone();
+    url.set_path("/app/");
+    url.set_query(None);
+    url.set_fragment(None);
+    url
+}
+
+fn server_health_url(base: &Url) -> Url {
+    let mut url = base.clone();
+    url.set_path("/health");
+    url.set_query(None);
+    url.set_fragment(None);
+    url
+}
 
 #[tauri::command]
 fn get_startup_state(state: State<'_, SharedStartup>) -> StartupState {
     state.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+#[tauri::command]
+fn retry_connect(
+    app: tauri::AppHandle,
+    server: State<'_, SharedServerUrl>,
+    guard: State<'_, ConnectingGuard>,
+) {
+    spawn_connect_task(app, server.0.clone(), Arc::clone(&guard.0));
 }
 
 #[tauri::command]
@@ -61,12 +117,10 @@ fn get_update_status(state: State<'_, SharedUpdater>) -> UpdateProgress {
 #[tauri::command]
 async fn install_update(
     app: tauri::AppHandle,
-    backend: State<'_, SharedBackend>,
     download_url: String,
     target_version: String,
 ) -> Result<(), String> {
-    let proc = Arc::clone(&backend.0);
-    download_and_install(app, proc, download_url, target_version).await
+    download_and_install(app, download_url, target_version).await
 }
 
 fn set_startup_state(handle: &tauri::AppHandle, next: StartupState) {
@@ -83,8 +137,108 @@ fn set_startup_state(handle: &tauri::AppHandle, next: StartupState) {
     }
 }
 
+fn spawn_connect_task(handle: tauri::AppHandle, server_url: Url, connecting: Arc<AtomicBool>) {
+    if connecting
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+
+    tauri::async_runtime::spawn(async move {
+        let display_url = server_url.as_str().trim_end_matches('/').to_string();
+        let health_url = server_health_url(&server_url);
+        let home_url = server_home_url(&server_url);
+
+        set_startup_state(
+            &handle,
+            StartupState::Connecting {
+                server_url: display_url.clone(),
+                slow: false,
+            },
+        );
+
+        let client = match reqwest::Client::builder()
+            .user_agent(format!("Rutiva-Desktop/{CURRENT_VERSION}"))
+            .timeout(Duration::from_secs(10))
+            .build()
+        {
+            Ok(c) => c,
+            Err(err) => {
+                set_startup_state(
+                    &handle,
+                    StartupState::Failed {
+                        server_url: display_url,
+                        message: format!("No se pudo inicializar el cliente de red: {err}"),
+                    },
+                );
+                connecting.store(false, Ordering::SeqCst);
+                return;
+            }
+        };
+
+        let started = Instant::now();
+        let mut slow_notified = false;
+        let mut last_error = String::new();
+
+        while started.elapsed() < CONNECT_TIMEOUT {
+            match client.get(health_url.clone()).send().await {
+                Ok(resp) if resp.status().is_success() => {
+                    set_startup_state(&handle, StartupState::Ready);
+                    if let Some(win) = handle.get_webview_window("main") {
+                        let _ = win.navigate(home_url);
+                    }
+                    connecting.store(false, Ordering::SeqCst);
+                    return;
+                }
+                Ok(resp) => {
+                    last_error = format!("El servidor respondió con estado HTTP {}.", resp.status().as_u16());
+                }
+                Err(err) => {
+                    last_error = if err.is_timeout() {
+                        "Tiempo de espera agotado al contactar el servidor.".to_string()
+                    } else if err.is_connect() {
+                        "No hay conexión con el servidor. Verifique su acceso a internet.".to_string()
+                    } else {
+                        format!("Error de conexión: {err}")
+                    };
+                }
+            }
+
+            if !slow_notified && started.elapsed() >= SLOW_HINT_AFTER {
+                slow_notified = true;
+                set_startup_state(
+                    &handle,
+                    StartupState::Connecting {
+                        server_url: display_url.clone(),
+                        slow: true,
+                    },
+                );
+            }
+
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+
+        let message = if last_error.is_empty() {
+            "El servidor no respondió a tiempo. Verifique su conexión a internet e intente nuevamente."
+                .to_string()
+        } else {
+            last_error
+        };
+
+        set_startup_state(
+            &handle,
+            StartupState::Failed {
+                server_url: display_url,
+                message,
+            },
+        );
+        connecting.store(false, Ordering::SeqCst);
+    });
+}
+
 /// Returns true for URLs that should load inside the Rutiva desktop webview.
-fn is_internal_url(raw: &str) -> bool {
+fn is_internal_url(raw: &str, server_url: &Url) -> bool {
     if raw == "about:blank" || raw.starts_with("blob:") || raw.starts_with("data:") {
         return true;
     }
@@ -93,34 +247,47 @@ fn is_internal_url(raw: &str) -> bool {
     };
     match parsed.scheme() {
         "tauri" => true,
-        "http" => {
-            let host = parsed.host_str().unwrap_or("");
-            let port = parsed.port_or_known_default();
-            (host == "127.0.0.1" && port == Some(PORT)) || host == "tauri.localhost"
-        }
-        "https" => {
+        "http" | "https" => {
             let host = parsed.host_str().unwrap_or("");
             if host == "tauri.localhost" {
                 return true;
             }
+            if parsed.scheme() == server_url.scheme()
+                && parsed.host_str() == server_url.host_str()
+                && parsed.port_or_known_default() == server_url.port_or_known_default()
+            {
+                return true;
+            }
             // Allow the SecurityView embedded OpenStreetMap iframe inside the dashboard
-            host == "www.openstreetmap.org" && parsed.path().starts_with("/export/embed.html")
+            parsed.scheme() == "https"
+                && host == "www.openstreetmap.org"
+                && parsed.path().starts_with("/export/embed.html")
         }
         _ => false,
     }
 }
 
 fn main() {
-    let process = Arc::new(BackendProcess::new());
-    let process_on_exit = Arc::clone(&process);
-    let process_for_state = Arc::clone(&process);
+    let server_url = resolve_server_url();
+    let display_url = server_url.as_str().trim_end_matches('/').to_string();
+    let connecting = Arc::new(AtomicBool::new(false));
 
-    let app = tauri::Builder::default()
-        .manage(SharedStartup(Mutex::new(StartupState::Loading)))
-        .manage(SharedBackend(process_for_state))
+    let nav_server = server_url.clone();
+    let new_win_server = server_url.clone();
+    let startup_server = server_url.clone();
+    let startup_connecting = Arc::clone(&connecting);
+
+    tauri::Builder::default()
+        .manage(SharedStartup(Mutex::new(StartupState::Connecting {
+            server_url: display_url,
+            slow: false,
+        })))
+        .manage(SharedServerUrl(server_url))
+        .manage(ConnectingGuard(connecting))
         .manage(SharedUpdater::default())
         .invoke_handler(tauri::generate_handler![
             get_startup_state,
+            retry_connect,
             get_desktop_version,
             check_for_update,
             get_update_status,
@@ -143,7 +310,7 @@ fn main() {
                 .resizable(true)
                 .on_navigation(move |url| {
                     let s = url.as_str();
-                    if is_internal_url(s) {
+                    if is_internal_url(s, &nav_server) {
                         return true;
                     }
                     let _ = nav_handle.opener().open_url(s, None::<&str>);
@@ -154,7 +321,7 @@ fn main() {
                     if s.starts_with("blob:") || s.starts_with("data:") {
                         return NewWindowResponse::Allow;
                     }
-                    if !is_internal_url(s) {
+                    if !is_internal_url(s, &new_win_server) {
                         let _ = new_win_handle.opener().open_url(s, None::<&str>);
                         return NewWindowResponse::Deny;
                     }
@@ -162,122 +329,53 @@ fn main() {
                 })
                 .build()?;
 
-            let handle = app.handle().clone();
-            let proc_clone = Arc::clone(&process);
-
-            std::thread::spawn(move || {
-                let project = find_project();
-                let already_up = health_check();
-
-                if !already_up {
-                    match find_backend_binary(&project) {
-                        Some(bin) => {
-                            if let Err(err) = proc_clone.start(&project, &bin) {
-                                eprintln!("Rutiva desktop: {err}");
-                                set_startup_state(
-                                    &handle,
-                                    StartupState::Failed {
-                                        message: format!(
-                                            "No se pudo iniciar el servidor local: {err}"
-                                        ),
-                                    },
-                                );
-                                return;
-                            }
-                        }
-                        None => {
-                            set_startup_state(
-                                &handle,
-                                StartupState::Missing {
-                                    searched: project.to_string_lossy().to_string(),
-                                },
-                            );
-                            return;
-                        }
-                    }
-                }
-
-                // Poll /health for up to 75 seconds (750 x 100ms)
-                let mut healthy = already_up;
-                if !healthy {
-                    for _ in 0..750 {
-                        if health_check() {
-                            healthy = true;
-                            break;
-                        }
-                        if let Some(exit_code) = proc_clone.try_wait_exited() {
-                            let detail = match exit_code {
-                                Some(code) => format!(
-                                    "El servidor local se detuvo inesperadamente (código {code}). \
-                                     Verifique que el puerto {PORT} no esté ocupado."
-                                ),
-                                None => "El servidor local se detuvo inesperadamente.".to_string(),
-                            };
-                            set_startup_state(&handle, StartupState::Failed { message: detail });
-                            return;
-                        }
-                        std::thread::sleep(Duration::from_millis(100));
-                    }
-                }
-
-                if !healthy {
-                    set_startup_state(
-                        &handle,
-                        StartupState::Failed {
-                            message: format!(
-                                "El servidor local no respondió en http://127.0.0.1:{PORT}/health \
-                                 después de 75 segundos."
-                            ),
-                        },
-                    );
-                    return;
-                }
-
-                set_startup_state(&handle, StartupState::Ready);
-                if let Some(win) = handle.get_webview_window("main")
-                    && let Ok(url) = HOME_URL.parse()
-                {
-                    let _ = win.navigate(url);
-                }
-            });
-
+            spawn_connect_task(app.handle().clone(), startup_server, startup_connecting);
             Ok(())
         })
-        .build(tauri::generate_context!())
-        .expect("error while building Rutiva desktop app");
-
-    app.run(move |_handle, event| {
-        if let RunEvent::Exit = event {
-            process_on_exit.shutdown();
-        }
-    });
+        .run(tauri::generate_context!())
+        .expect("error while running Rutiva desktop app");
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_internal_url;
+    use super::{is_internal_url, parse_server_url, server_health_url, server_home_url};
+    use url::Url;
+
+    #[test]
+    fn server_url_normalization_and_paths() {
+        let base = parse_server_url("  https://rutascan.onrender.com/  ").unwrap();
+        assert_eq!(server_home_url(&base).as_str(), "https://rutascan.onrender.com/app/");
+        assert_eq!(server_health_url(&base).as_str(), "https://rutascan.onrender.com/health");
+        assert!(parse_server_url("ftp://rutascan.onrender.com").is_none());
+        assert!(parse_server_url("   ").is_none());
+    }
 
     #[test]
     fn internal_url_checks_exact_origin_and_embed_allowlist() {
-        assert!(is_internal_url("http://127.0.0.1:8000/app/"));
-        assert!(is_internal_url("http://127.0.0.1:8000/api/v1/pod/abc"));
-        assert!(is_internal_url("tauri://localhost/index.html"));
-        assert!(is_internal_url("http://tauri.localhost/index.html"));
-        assert!(is_internal_url("https://tauri.localhost/index.html"));
-        assert!(is_internal_url("blob:http://127.0.0.1:8000/1234"));
-        assert!(is_internal_url("data:image/png;base64,AAAA"));
-        assert!(is_internal_url("about:blank"));
+        let server = Url::parse("https://rutascan.onrender.com").unwrap();
+
+        assert!(is_internal_url("https://rutascan.onrender.com/app/", &server));
+        assert!(is_internal_url("https://rutascan.onrender.com/api/v1/pod/abc", &server));
+        assert!(is_internal_url("tauri://localhost/index.html", &server));
+        assert!(is_internal_url("http://tauri.localhost/index.html", &server));
+        assert!(is_internal_url("https://tauri.localhost/index.html", &server));
+        assert!(is_internal_url("blob:https://rutascan.onrender.com/1234", &server));
+        assert!(is_internal_url("data:image/png;base64,AAAA", &server));
+        assert!(is_internal_url("about:blank", &server));
         assert!(is_internal_url(
-            "https://www.openstreetmap.org/export/embed.html?bbox=-67,10,-66,11"
+            "https://www.openstreetmap.org/export/embed.html?bbox=-67,10,-66,11",
+            &server
         ));
 
-        // Must reject port-prefix spoofing and external sites
-        assert!(!is_internal_url("http://127.0.0.1:80001/evil"));
-        assert!(!is_internal_url("http://127.0.0.1:8000.evil.com/"));
-        assert!(!is_internal_url("https://127.0.0.1:8000/app/"));
+        // Must reject scheme downgrade, host spoofing, and external sites
+        assert!(!is_internal_url("http://rutascan.onrender.com/app/", &server));
+        assert!(!is_internal_url("https://rutascan.onrender.com.evil.com/", &server));
+        assert!(!is_internal_url("https://rutascan.onrender.com:8443/app/", &server));
+        assert!(!is_internal_url("http://127.0.0.1:8000/app/", &server));
         assert!(!is_internal_url(
-            "https://www.openstreetmap.org/?mlat=10&mlon=-66"
+            "https://www.openstreetmap.org/?mlat=10&mlon=-66",
+            &server
         ));
-        assert!(!is_internal_url("https://example.com"));
+        assert!(!is_internal_url("https://example.com", &server));
     }
 }

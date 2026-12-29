@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_release:
-        description: "Opcional: tag de Release donde adjuntar Rutiva-Setup.exe (ej. v1.0.2)"
+        description: "Opcional: tag de Release donde adjuntar Rutiva-Setup.exe (ej. v1.1.1)"
         required: false
         default: ""
         type: string
@@ -14,11 +14,7 @@ on:
     branches:
       - main
     paths:
-      - "backend/**"
-      - "dashboard/**"
       - "desktop/**"
-      - "web/**"
-      - "landing/**"
       - ".github/workflows/build-windows.yml"
 
 concurrency:
@@ -39,12 +35,6 @@ jobs:
       - name: Configurar Rust (stable)
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Caché de compilación Rust (backend)
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: backend -> target
-          key: backend-win
-
       - name: Caché de compilación Rust (desktop)
         uses: Swatinem/rust-cache@v2
         with:
@@ -55,51 +45,6 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: dashboard/package-lock.json
-
-      - name: Compilar panel web (dashboard -> web/)
-        working-directory: dashboard
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build:web
-
-      - name: Compilar backend (Rust --release --locked)
-        working-directory: backend
-        run: cargo build --release --locked
-
-      - name: Preparar sidecar y verificar recursos
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $triple = (rustc -vV | Select-String '^host:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
-          Write-Host "Target triple detectado: $triple"
-
-          $backendBin = "backend/target/release/rutiva-backend.exe"
-          if (-not (Test-Path $backendBin)) {
-            throw "No se encontró el binario compilado: $backendBin"
-          }
-
-          $binDir = "desktop/src-tauri/binaries"
-          New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-          $sidecarPath = Join-Path $binDir "rutiva-backend-$triple.exe"
-          Copy-Item -Path $backendBin -Destination $sidecarPath -Force
-
-          # Evita que Tauri reutilice un sidecar cacheado de una compilación anterior
-          $cachedSidecar = "desktop/src-tauri/target/release/rutiva-backend.exe"
-          if (Test-Path $cachedSidecar) {
-            Remove-Item -Path $cachedSidecar -Force
-          }
-
-          foreach ($dir in @("web", "landing")) {
-            $index = Join-Path $dir "index.html"
-            if (-not (Test-Path $index)) {
-              throw "Falta recurso requerido: $index"
-            }
-          }
-
-          Write-Host "Sidecar listo en: $sidecarPath"
-          Get-ChildItem $binDir | Format-Table Name, Length
 
       - name: Instalar dependencias de escritorio (Tauri CLI)
         working-directory: desktop

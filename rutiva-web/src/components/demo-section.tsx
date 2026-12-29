@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Check, Copy } from "lucide-react";
-import { APP_URL, DEMO_CREDENTIALS } from "@/lib/site";
+import { ArrowUpRight, Check, Copy, Monitor, Smartphone } from "lucide-react";
+import { APK_URLS, APP_URL, DEMO_CREDENTIALS, DESKTOP_URL } from "@/lib/site";
 
 type CopyKey = "adminCedula" | "adminPin";
 
@@ -77,7 +77,7 @@ export function DemoSection() {
             </li>
           </ul>
 
-          <div className="mt-8">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               href={APP_URL}
               target="_blank"
@@ -86,6 +86,22 @@ export function DemoSection() {
             >
               Abrir el panel demo
               <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
+            </a>
+            <a
+              href={DESKTOP_URL}
+              download
+              className="inline-flex h-14 items-center justify-center gap-2 rounded-full border-2 border-ink/30 px-6 text-base font-semibold text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white focus-visible:outline-ink"
+            >
+              <Monitor className="h-5 w-5" aria-hidden="true" />
+              Windows (.exe)
+            </a>
+            <a
+              href={APK_URLS.modern}
+              download
+              className="inline-flex h-14 items-center justify-center gap-2 rounded-full border-2 border-ink/30 px-6 text-base font-semibold text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white focus-visible:outline-ink"
+            >
+              <Smartphone className="h-5 w-5" aria-hidden="true" />
+              APK Android
             </a>
           </div>
         </div>

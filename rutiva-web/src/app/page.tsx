@@ -10,14 +10,14 @@ import { CtaBand } from "@/components/cta-band";
 import { Footer } from "@/components/footer";
 import MagnetLines from "@/components/magnet-lines";
 import { faqs } from "@/lib/faq";
-import { APK_URLS, PRICING, SITE_URL } from "@/lib/site";
+import { APK_URLS, DESKTOP_URL, PRICING, SITE_URL } from "@/lib/site";
 
 const softwareJsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: "Rutiva",
   applicationCategory: "BusinessApplication",
-  operatingSystem: "Web, Android 7+",
+  operatingSystem: "Web, Windows 10+, Android 7+",
   url: SITE_URL,
   description:
     "Control de rutas y entregas para distribuidoras en Venezuela. Escaneo QR sin señal, mapa en vivo, prueba de cada entrega y reportes en Excel o PDF.",
@@ -36,12 +36,9 @@ const softwareJsonLd = {
     "Prueba de entrega con producto, cantidad, hora, ubicación y firma",
     "Alertas por GPS simulado, escaneos duplicados, reloj alterado y productos fuera del manifiesto",
     "Reportes en Excel y PDF por rango de fechas y ruta",
-    "App Android para conductores",
+    "App Windows para oficina y App Android para conductores",
   ],
-  downloadUrl: [
-    `${SITE_URL}${APK_URLS.modern}`,
-    `${SITE_URL}${APK_URLS.legacy}`,
-  ],
+  downloadUrl: [DESKTOP_URL, APK_URLS.modern, APK_URLS.legacy],
   publisher: {
     "@type": "Organization",
     name: "Rutiva",

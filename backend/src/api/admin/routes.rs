@@ -70,7 +70,12 @@ async fn route_counts(db: &DbPool, route_id: Uuid) -> Result<RouteCounts, sqlx::
     Ok(counts)
 }
 
-fn route_out_from_row(r: &DbRow, counts: RouteCounts) -> RouteOut {
+fn route_out_from_row(
+    r: &DbRow,
+    counts: RouteCounts,
+    settings: &crate::core::config::Settings,
+    company_id: Uuid,
+) -> RouteOut {
     let truck = r.get_opt_uuid("truck_id").map(|tid| TruckBrief {
         id: tid,
         license_plate: r.get_str("license_plate"),
@@ -87,7 +92,12 @@ fn route_out_from_row(r: &DbRow, counts: RouteCounts) -> RouteOut {
         id: r.get_uuid("id"),
         route_date: r.get_date("route_date"),
         status: RouteStatus::from_db(&r.get_str("status")),
-        notes: r.get_opt_str("notes"),
+        notes: crate::core::crypto::decrypt_opt_text(
+            settings,
+            company_id,
+            "route_notes",
+            r.get_opt_str("notes"),
+        ),
         started_at: r.get_opt_datetime("started_at"),
         completed_at: r.get_opt_datetime("completed_at"),
         created_at: r.get_datetime("created_at"),
@@ -186,7 +196,12 @@ async fn list_routes(
     for r in &rows {
         let rid = r.get_uuid("id");
         let counts = route_counts(&state.db, rid).await?;
-        out.push(route_out_from_row(r, counts));
+        out.push(route_out_from_row(
+            r,
+            counts,
+            &state.settings,
+            user.company_id,
+        ));
     }
     Ok(Json(out))
 }
@@ -279,8 +294,14 @@ async fn create_route(
         .notes
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(String::from);
+        .filter(|s| !s.is_empty());
+    let encrypted_notes = crate::core::crypto::encrypt_opt_text(
+        &state.settings,
+        user.company_id,
+        "route_notes",
+        notes,
+    )
+    .map_err(|_| AppError::internal("No se pudo cifrar las notas de la ruta."))?;
 
     state
         .db
@@ -296,7 +317,7 @@ async fn create_route(
                 DbParam::Date(payload.route_date),
                 DbParam::OptDateTime(None),
                 DbParam::OptDateTime(None),
-                DbParam::OptText(notes),
+                DbParam::OptText(encrypted_notes),
                 DbParam::OptUuid(Some(user.id)),
                 DbParam::DateTime(now),
                 DbParam::DateTime(now),
@@ -306,17 +327,26 @@ async fn create_route(
 
     let row = get_tenant_route_row(&state.db, user.company_id, route_id).await?;
     let counts = route_counts(&state.db, route_id).await?;
-    Ok((StatusCode::CREATED, Json(route_out_from_row(&row, counts))))
+    Ok((
+        StatusCode::CREATED,
+        Json(route_out_from_row(
+            &row,
+            counts,
+            &state.settings,
+            user.company_id,
+        )),
+    ))
 }
 
 async fn load_route_full(
     db: &DbPool,
+    settings: &crate::core::config::Settings,
     company_id: Uuid,
     route_id: Uuid,
 ) -> Result<RouteFullOut, AppError> {
     let route_row = get_tenant_route_row(db, company_id, route_id).await?;
     let counts = route_counts(db, route_id).await?;
-    let base = route_out_from_row(&route_row, counts);
+    let base = route_out_from_row(&route_row, counts, settings, company_id);
 
     let detail_rows = db
         .fetch_all(
@@ -413,7 +443,9 @@ async fn get_route(
     ActiveStaffUser { user, .. }: ActiveStaffUser,
     PathParam(route_id): PathParam<Uuid>,
 ) -> Result<Json<RouteFullOut>, AppError> {
-    Ok(Json(load_route_full(&state.db, user.company_id, route_id).await?))
+    Ok(Json(
+        load_route_full(&state.db, &state.settings, user.company_id, route_id).await?,
+    ))
 }
 
 async fn delete_route(
@@ -529,7 +561,7 @@ async fn bulk_assign(
     }
     tx.commit().await?;
 
-    let full = load_route_full(&state.db, user.company_id, route_id).await?;
+    let full = load_route_full(&state.db, &state.settings, user.company_id, route_id).await?;
     Ok(Json(full.details))
 }
 
@@ -785,5 +817,10 @@ async fn dispatch_route(
 
     let updated = get_tenant_route_row(&state.db, user.company_id, route_id).await?;
     let counts = route_counts(&state.db, route_id).await?;
-    Ok(Json(route_out_from_row(&updated, counts)))
+    Ok(Json(route_out_from_row(
+        &updated,
+        counts,
+        &state.settings,
+        user.company_id,
+    )))
 }

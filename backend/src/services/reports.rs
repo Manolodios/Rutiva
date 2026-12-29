@@ -59,6 +59,7 @@ pub fn sanitize_excel_cell(value: &str) -> String {
 
 pub async fn fetch_delivery_rows(
     db: &DbPool,
+    settings: &crate::core::config::Settings,
     company_id: Uuid,
     date_from: NaiveDate,
     date_to: NaiveDate,
@@ -164,7 +165,13 @@ pub async fn fetch_delivery_rows(
                 },
                 flags: flags_str,
                 rejection: r.get_opt_str("rejection_reason").unwrap_or_default(),
-                notes: r.get_opt_str("rejection_notes").unwrap_or_default(),
+                notes: crate::core::crypto::decrypt_opt_text(
+                    settings,
+                    company_id,
+                    "rejection_notes",
+                    r.get_opt_str("rejection_notes"),
+                )
+                .unwrap_or_default(),
             }
         })
         .collect())

@@ -27,6 +27,7 @@ async fn today(
 ) -> Result<Json<Value>, AppError> {
     let data = driver_portal::driver_today(
         &state.db,
+        &state.settings,
         user.company_id,
         &user,
         &state.settings.report_timezone,
@@ -51,6 +52,7 @@ async fn history(
     }
     let data = driver_portal::driver_history(
         &state.db,
+        &state.settings,
         user.company_id,
         user.id,
         &state.settings.report_timezone,
@@ -65,8 +67,14 @@ async fn route_detail(
     ActiveDriverUser { user, .. }: ActiveDriverUser,
     PathParam(route_id): PathParam<Uuid>,
 ) -> Result<Json<Value>, AppError> {
-    let Some(data) =
-        driver_portal::driver_route_detail(&state.db, user.company_id, user.id, route_id).await?
+    let Some(data) = driver_portal::driver_route_detail(
+        &state.db,
+        &state.settings,
+        user.company_id,
+        user.id,
+        route_id,
+    )
+    .await?
     else {
         return Err(AppError::not_found("Ruta no encontrada.", "ROUTE_NOT_FOUND"));
     };

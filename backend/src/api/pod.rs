@@ -24,7 +24,7 @@ async fn get_pod_file(
     let row = state
         .db
         .fetch_optional(
-            "SELECT content_type, sha256, data FROM pod_files WHERE id = $1",
+            "SELECT company_id, content_type, sha256, data FROM pod_files WHERE id = $1",
             &[DbParam::Uuid(file_id)],
         )
         .await?;
@@ -35,9 +35,12 @@ async fn get_pod_file(
         ));
     };
 
+    let company_id = row.get_uuid("company_id");
     let content_type = row.get_str("content_type");
     let sha256 = row.get_str("sha256");
-    let data = row.get_bytes("data");
+    let stored = row.get_bytes("data");
+    let data = crate::core::crypto::decrypt_bytes(&state.settings, company_id, "pod", &stored)
+        .map_err(|_| AppError::internal("No se pudo descifrar la evidencia de entrega."))?;
 
     let mut resp = (StatusCode::OK, data).into_response();
     if let Ok(ct) = HeaderValue::from_str(&content_type) {

@@ -582,6 +582,20 @@ pub async fn process_scan_tx(
         Some(Value::Object(flags.clone()))
     };
 
+    let encrypted_rejection_notes = crate::core::crypto::encrypt_opt_text(
+        settings,
+        company.id,
+        "rejection_notes",
+        payload.rejection_notes.as_deref(),
+    )
+    .map_err(|_| {
+        ScanError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "ENCRYPTION_ERROR",
+            "No se pudo cifrar las notas de rechazo.",
+        )
+    })?;
+
     tx.execute(
         "INSERT INTO delivery_logs (
             id, company_id, route_detail_id, driver_id, scan_uuid, action, quantity,
@@ -616,7 +630,7 @@ pub async fn process_scan_tx(
             DbParam::OptText(payload.pod_signature_url.clone()),
             DbParam::OptText(payload.pod_photo_url.clone()),
             DbParam::OptText(payload.rejection_reason.map(|r| r.as_str().to_string())),
-            DbParam::OptText(payload.rejection_notes.clone()),
+            DbParam::OptText(encrypted_rejection_notes),
             DbParam::OptUuid(sync_batch_id),
             DbParam::DateTime(now),
             DbParam::DateTime(now),

@@ -77,6 +77,7 @@ async fn today_route(
 ) -> Result<Json<Value>, AppError> {
     let data = build_today_manifest(
         &state.db,
+        &state.settings,
         ctx.company.id,
         &ctx.user,
         &state.settings.report_timezone,
@@ -280,6 +281,9 @@ async fn upload_pod(
     let pod_id = Uuid::new_v4();
     let now = utcnow();
     let size_bytes = stored.len();
+    let encrypted_bytes =
+        crate::core::crypto::encrypt_bytes(&state.settings, ctx.company.id, "pod", &stored)
+            .map_err(|_| AppError::internal("No se pudo cifrar la evidencia de entrega."))?;
 
     state
         .db
@@ -294,7 +298,7 @@ async fn upload_pod(
                 DbParam::Text(stored_type.to_string()),
                 DbParam::I32(size_bytes as i32),
                 DbParam::Text(digest.clone()),
-                DbParam::Bytes(stored),
+                DbParam::Bytes(encrypted_bytes),
                 DbParam::DateTime(now),
                 DbParam::DateTime(now),
             ],

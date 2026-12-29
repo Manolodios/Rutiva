@@ -60,9 +60,16 @@ async fn deliveries_xlsx(
     let tz = &state.settings.report_timezone;
     let (date_from, date_to) = resolve_and_validate_range(&q, tz)?;
 
-    let rows =
-        reports::fetch_delivery_rows(&state.db, user.company_id, date_from, date_to, q.route_id, tz)
-            .await?;
+    let rows = reports::fetch_delivery_rows(
+        &state.db,
+        &state.settings,
+        user.company_id,
+        date_from,
+        date_to,
+        q.route_id,
+        tz,
+    )
+    .await?;
     let summary =
         reports::fetch_route_summary(&state.db, user.company_id, date_from, date_to).await?;
     let company_name = company.name.clone();
@@ -101,9 +108,16 @@ async fn deliveries_pdf(
     let tz = &state.settings.report_timezone;
     let (date_from, date_to) = resolve_and_validate_range(&q, tz)?;
 
-    let rows =
-        reports::fetch_delivery_rows(&state.db, user.company_id, date_from, date_to, q.route_id, tz)
-            .await?;
+    let rows = reports::fetch_delivery_rows(
+        &state.db,
+        &state.settings,
+        user.company_id,
+        date_from,
+        date_to,
+        q.route_id,
+        tz,
+    )
+    .await?;
     let summary =
         reports::fetch_route_summary(&state.db, user.company_id, date_from, date_to).await?;
     let company_name = company.name.clone();

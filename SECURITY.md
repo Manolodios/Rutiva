@@ -43,7 +43,8 @@ demostración pública (datos de ejemplo, sin valor real).
 | Escaneos falsos | `scan_uuid` único (idempotencia) y verificación contra el manifiesto |
 | Reloj manipulado | Desfase de marca de tiempo > 10 min ⇒ evento de seguridad |
 | Fórmulas maliciosas en Excel | Celdas de texto que empiezan por `= + - @` se exportan como texto |
-| Archivos subidos | Solo imágenes (PNG/JPEG/WEBP), tamaño máximo; se recodifican/normalizan en el servidor, se guardan como bytes en la base y se sirven por UUID aleatorio |
+| Archivos subidos | Solo imágenes (PNG/JPEG/WEBP), tamaño máximo; se recodifican/normalizan en el servidor, se cifran con **AES-256-GCM por empresa** (`DATA_ENCRYPTION_KEY` + AAD con `company_id`) antes de guardarse en la base y se sirven por UUID aleatorio |
+| Notas de rutas y rechazos | Cifradas en reposo con **AES-256-GCM autenticado por empresa** (`DATA_ENCRYPTION_KEY` + AAD con `company_id`) |
 | Inyección SQL | Consultas parametrizadas con `SQLx` (`$1`, `$2`, ...); ninguna consulta concatena texto del usuario |
 | XSS | React escapa por defecto; los popups del mapa se escapan a mano |
 | Mala configuración | Cabeceras `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` y HSTS; validación obligatoria de `SECRET_KEY` y `PLATFORM_API_KEY` al arrancar en producción |

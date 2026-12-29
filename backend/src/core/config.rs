@@ -23,6 +23,7 @@ pub struct Settings {
     pub redis_url: String,
 
     pub secret_key: String,
+    pub data_encryption_key: String,
     pub jwt_algorithm: String,
     pub access_token_minutes: i64,
     pub refresh_token_days: i64,
@@ -65,6 +66,7 @@ impl Default for Settings {
             database_url: "postgresql://rutascan:rutascan@localhost:5432/rutascan".to_string(),
             redis_url: "redis://localhost:6379/0".to_string(),
             secret_key: "dev-secret-key-change-me-in-production-0000".to_string(),
+            data_encryption_key: String::new(),
             jwt_algorithm: "HS256".to_string(),
             access_token_minutes: 60,
             refresh_token_days: 30,
@@ -146,6 +148,10 @@ impl Settings {
             database_url: env_str("DATABASE_URL", &defaults.database_url),
             redis_url: env_str("REDIS_URL", &defaults.redis_url),
             secret_key: env_str_allow_empty("SECRET_KEY", &defaults.secret_key),
+            data_encryption_key: env_str_allow_empty(
+                "DATA_ENCRYPTION_KEY",
+                &defaults.data_encryption_key,
+            ),
             jwt_algorithm: env_str("JWT_ALGORITHM", &defaults.jwt_algorithm),
             access_token_minutes: env_i64("ACCESS_TOKEN_MINUTES", defaults.access_token_minutes),
             refresh_token_days: env_i64("REFRESH_TOKEN_DAYS", defaults.refresh_token_days),

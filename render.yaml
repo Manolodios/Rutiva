@@ -21,6 +21,8 @@ services:
         value: production
       - key: SECRET_KEY
         generateValue: true
+      - key: DATA_ENCRYPTION_KEY
+        generateValue: true
       - key: PLATFORM_API_KEY
         sync: false          # pegar RS-PLAT-... (CLAVES.txt)
       - key: DATABASE_URL

@@ -464,6 +464,15 @@ pub async fn create_tables(db: &DbPool) -> Result<(), sqlx::Error> {
                 return Err(err);
             }
         }
+        // Best-effort column widening for encrypted text columns on existing Postgres databases.
+        for alter in [
+            "ALTER TABLE routes ALTER COLUMN notes TYPE TEXT",
+            "ALTER TABLE delivery_logs ALTER COLUMN rejection_notes TYPE TEXT",
+        ] {
+            if let Err(err) = db.execute(alter, &[]).await {
+                tracing::warn!("Skipping column widening ({alter}): {err}");
+            }
+        }
     } else {
         for stmt in SQLITE_DDL {
             db.execute(stmt, &[]).await?;

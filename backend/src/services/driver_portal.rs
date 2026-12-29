@@ -152,6 +152,7 @@ pub async fn recent_scans(
 
 pub async fn driver_pending_routes(
     db: &DbPool,
+    settings: &crate::core::config::Settings,
     company_id: Uuid,
     driver_id: Uuid,
     tz_name: &str,
@@ -199,7 +200,12 @@ pub async fn driver_pending_routes(
             "id": rid_str,
             "route_date": r.get_date("route_date").format("%Y-%m-%d").to_string(),
             "status": r.get_str("status"),
-            "notes": r.get_opt_str("notes"),
+            "notes": crate::core::crypto::decrypt_opt_text(
+                settings,
+                company_id,
+                "route_notes",
+                r.get_opt_str("notes"),
+            ),
             "started_at": r.get_opt_datetime("started_at").map(iso_utc),
             "completed_at": r.get_opt_datetime("completed_at").map(iso_utc),
             "truck": {
@@ -215,12 +221,14 @@ pub async fn driver_pending_routes(
 
 pub async fn driver_today(
     db: &DbPool,
+    settings: &crate::core::config::Settings,
     company_id: Uuid,
     driver: &User,
     tz_name: &str,
 ) -> Result<Value, sqlx::Error> {
     let day = local_today(tz_name);
-    let mut data = build_today_manifest(db, company_id, driver, tz_name, Some(day)).await?;
+    let mut data =
+        build_today_manifest(db, settings, company_id, driver, tz_name, Some(day)).await?;
 
     let exclude_id = data
         .get("route")
@@ -255,6 +263,7 @@ pub async fn driver_today(
 
     let pending_routes = driver_pending_routes(
         db,
+        settings,
         company_id,
         driver.id,
         tz_name,
@@ -291,6 +300,7 @@ pub async fn driver_today(
 
 pub async fn driver_history(
     db: &DbPool,
+    settings: &crate::core::config::Settings,
     company_id: Uuid,
     driver_id: Uuid,
     tz_name: &str,
@@ -344,7 +354,12 @@ pub async fn driver_history(
             "id": rid.to_string(),
             "route_date": r.get_date("route_date").format("%Y-%m-%d").to_string(),
             "status": r.get_str("status"),
-            "notes": r.get_opt_str("notes"),
+            "notes": crate::core::crypto::decrypt_opt_text(
+                settings,
+                company_id,
+                "route_notes",
+                r.get_opt_str("notes"),
+            ),
             "started_at": r.get_opt_datetime("started_at").map(iso_utc),
             "completed_at": r.get_opt_datetime("completed_at").map(iso_utc),
             "truck": {
@@ -386,6 +401,7 @@ pub async fn driver_history(
 
 pub async fn driver_route_detail(
     db: &DbPool,
+    settings: &crate::core::config::Settings,
     company_id: Uuid,
     driver_id: Uuid,
     route_id: Uuid,
@@ -481,7 +497,12 @@ pub async fn driver_route_detail(
         "id": route_id.to_string(),
         "route_date": route.get_date("route_date").format("%Y-%m-%d").to_string(),
         "status": route.get_str("status"),
-        "notes": route.get_opt_str("notes"),
+        "notes": crate::core::crypto::decrypt_opt_text(
+            settings,
+            company_id,
+            "route_notes",
+            route.get_opt_str("notes"),
+        ),
         "started_at": route.get_opt_datetime("started_at").map(iso_utc),
         "completed_at": route.get_opt_datetime("completed_at").map(iso_utc),
         "truck": {

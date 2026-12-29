@@ -1,22 +1,19 @@
 //! In-app GitHub Releases updater for Rutiva Desktop.
 //!
 //! Checks `https://api.github.com/repos/Manolodios/Rutiva/releases/latest`,
-//! downloads `Rutiva-Setup.exe` with real-time progress, shuts down the local
-//! `rutiva-backend.exe` sidecar cleanly, and runs the NSIS installer in passive
-//! mode (`/P`) so Rutiva updates in-place and relaunches automatically without
-//! losing user data in `%LOCALAPPDATA%\Rutiva`.
+//! downloads `Rutiva-Setup.exe` with real-time progress, and runs the NSIS
+//! installer in passive mode (`/P`) so Rutiva updates in-place and relaunches
+//! automatically.
 
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use url::Url;
-
-use crate::backend::BackendProcess;
 
 const GITHUB_LATEST_RELEASE_URL: &str =
     "https://api.github.com/repos/Manolodios/Rutiva/releases/latest";
@@ -194,7 +191,6 @@ pub async fn fetch_latest_release() -> Result<UpdateInfo, String> {
 
 pub async fn download_and_install(
     handle: tauri::AppHandle,
-    process: Arc<BackendProcess>,
     download_url: String,
     target_version: String,
 ) -> Result<(), String> {
@@ -304,14 +300,14 @@ pub async fn download_and_install(
 
     #[cfg(windows)]
     {
-        launch_windows_in_place_update(&dest_path, &process)?;
+        launch_windows_in_place_update(&dest_path)?;
         handle.exit(0);
         Ok(())
     }
 
     #[cfg(not(windows))]
     {
-        let _ = (&dest_path, &process);
+        let _ = &dest_path;
         Err(
             "La actualización automática en sitio solo está disponible en Windows. Descargue la nueva versión desde GitHub Releases."
                 .to_string(),
@@ -325,18 +321,11 @@ fn escape_ps_single_quoted(path: &std::path::Path) -> String {
 }
 
 #[cfg(windows)]
-fn launch_windows_in_place_update(
-    installer_path: &std::path::Path,
-    process: &BackendProcess,
-) -> Result<(), String> {
+fn launch_windows_in_place_update(installer_path: &std::path::Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
 
     const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-    // Stop the local backend sidecar cleanly before NSIS overwrites the installed files.
-    // All user data lives in %LOCALAPPDATA%\Rutiva and is never removed by an update.
-    process.shutdown();
 
     let current_exe = std::env::current_exe().ok();
     let installer_ps = escape_ps_single_quoted(installer_path);

@@ -15,6 +15,9 @@ export const DEMO_CREDENTIALS = {
   driverPin: "3456",
 };
 
+export const DESKTOP_URL =
+  "https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Setup.exe";
+
 export const APK_URLS = {
   modern:
     "https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Celular.apk",

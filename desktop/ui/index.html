@@ -18,7 +18,7 @@
       }
       .box {
         text-align: center;
-        max-width: 640px;
+        max-width: 560px;
         padding: 32px;
         line-height: 1.55;
       }
@@ -29,6 +29,7 @@
       }
       .logo span { color: #ef4444; }
       .sub { margin-top: 12px; color: #a1a1aa; font-size: 14px; }
+      .hint { margin-top: 8px; color: #71717a; font-size: 13px; min-height: 20px; }
       .spin {
         margin: 28px auto 0;
         width: 40px;
@@ -39,58 +40,77 @@
         animation: s 1s linear infinite;
       }
       @keyframes s { to { transform: rotate(360deg); } }
-      .missing {
+      .error {
         display: none;
         text-align: left;
       }
-      .missing h1 { font-size: 22px; margin: 0 0 8px; }
-      .missing h1 span { color: #ef4444; }
-      .missing p, .missing ul { color: #d4d4d8; font-size: 14px; }
-      .missing code {
+      .error h1 { font-size: 22px; margin: 0 0 8px; }
+      .error h1 span { color: #ef4444; }
+      .error p { color: #d4d4d8; font-size: 14px; }
+      .error code {
         background: #27272a;
         padding: 2px 6px;
         border-radius: 6px;
         font-size: 13px;
       }
+      .btn {
+        margin-top: 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        background: #dc2626;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:hover { background: #b91c1c; }
     </style>
   </head>
   <body>
     <div id="loading" class="box">
       <div class="logo">Ruti<span>va</span></div>
-      <div class="sub">Iniciando el sistema...</div>
+      <div id="loading-sub" class="sub">Conectando con Rutiva...</div>
+      <div id="loading-hint" class="hint"></div>
       <div class="spin"></div>
     </div>
-    <div id="missing" class="box missing">
-      <h1>Ruti<span>va</span> — no encontré el servidor</h1>
-      <p>
-        Falta el componente local <code>rutiva-backend</code> para iniciar la aplicación.
-      </p>
-      <ul>
-        <li>Vuelva a ejecutar el instalador <code>Rutiva-Setup.exe</code> para reparar la instalación.</li>
-        <li>Si trabaja desde el repositorio, compile el backend con <code>cargo build --release</code> en <code>backend/</code> o defina <code>RUTASCAN_PROJECT</code>.</li>
-      </ul>
-      <p>Buscado en:<br /><code id="searched-path"></code></p>
-    </div>
-    <div id="failed" class="box missing">
-      <h1>Ruti<span>va</span> — no se pudo iniciar</h1>
+    <div id="failed" class="box error">
+      <h1>Ruti<span>va</span> — sin conexión al servidor</h1>
       <p id="failed-msg"></p>
-      <p>Cierre esta ventana y vuelva a abrir Rutiva. Si el problema continúa, reinicie el equipo o verifique que el puerto <code>8000</code> esté libre.</p>
+      <p>Servidor: <code id="failed-url"></code></p>
+      <button id="retry-btn" class="btn" type="button">Reintentar conexión</button>
     </div>
     <script>
       window.__rutivaApplyState = function (state) {
         if (!state || !state.status) return;
-        if (state.status === 'missing') {
-          document.getElementById('loading').style.display = 'none';
-          document.getElementById('failed').style.display = 'none';
-          document.getElementById('missing').style.display = 'block';
-          document.getElementById('searched-path').textContent = state.searched || '';
+        var loading = document.getElementById('loading');
+        var failed = document.getElementById('failed');
+        if (state.status === 'connecting') {
+          failed.style.display = 'none';
+          loading.style.display = 'block';
+          document.getElementById('loading-sub').textContent = state.slow
+            ? 'El servidor está iniciando...'
+            : 'Conectando con Rutiva...';
+          document.getElementById('loading-hint').textContent = state.slow
+            ? 'Esto puede tardar unos segundos la primera vez.'
+            : (state.server_url || '');
         } else if (state.status === 'failed') {
-          document.getElementById('loading').style.display = 'none';
-          document.getElementById('missing').style.display = 'none';
-          document.getElementById('failed').style.display = 'block';
-          document.getElementById('failed-msg').textContent = state.message || 'Error desconocido.';
+          loading.style.display = 'none';
+          failed.style.display = 'block';
+          document.getElementById('failed-msg').textContent =
+            state.message || 'No se pudo conectar con el servidor.';
+          document.getElementById('failed-url').textContent = state.server_url || '';
         }
       };
+
+      document.getElementById('retry-btn').addEventListener('click', function () {
+        var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+        if (!invoke) return;
+        invoke('retry_connect').catch(function () {});
+      });
 
       (function syncInitialState() {
         var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;

@@ -43,6 +43,7 @@ pub async fn get_driver_truck(
 
 pub async fn build_today_manifest(
     db: &DbPool,
+    settings: &crate::core::config::Settings,
     company_id: Uuid,
     driver: &User,
     tz_name: &str,
@@ -180,7 +181,12 @@ pub async fn build_today_manifest(
             "status": route_row.get_str("status"),
             "started_at": route_row.get_opt_datetime("started_at").map(iso_utc),
             "completed_at": route_row.get_opt_datetime("completed_at").map(iso_utc),
-            "notes": route_row.get_opt_str("notes"),
+            "notes": crate::core::crypto::decrypt_opt_text(
+                settings,
+                company_id,
+                "route_notes",
+                route_row.get_opt_str("notes"),
+            ),
             "truck": {
                 "id": truck.id.to_string(),
                 "license_plate": truck.license_plate,

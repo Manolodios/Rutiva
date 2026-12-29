@@ -1,8 +1,9 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { ArrowUpRight, Download } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import {
   APK_URLS,
+  DESKTOP_URL,
   WA_PHONE_DISPLAY,
   WA_PHONE_TEL,
   WA_URL,
@@ -83,6 +84,12 @@ export function Footer() {
             </p>
             <ul className="mt-4 space-y-2.5 text-[15px]">
               <li>
+                <a href={DESKTOP_URL} download className={`inline-flex items-start gap-2 ${linkClass}`}>
+                  <Download className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
+                  Windows (.exe)
+                </a>
+              </li>
+              <li>
                 <a href={APK_URLS.modern} download className={`inline-flex items-start gap-2 ${linkClass}`}>
                   <Download className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
                   Android (64 bits)
@@ -95,7 +102,7 @@ export function Footer() {
                 </a>
               </li>
             </ul>
-            <p className="mt-3 text-xs text-muted">Android 7 o superior</p>
+            <p className="mt-3 text-xs text-muted">Windows 10/11 · Android 7+</p>
           </div>
 
           <div className="md:col-span-2">
