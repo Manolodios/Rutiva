@@ -76,6 +76,9 @@ export function getSession(): Session | null {
 export function setSession(data: Partial<Session>): void {
 	session = { ...(session ?? ({} as Session)), ...data } as Session;
 	localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+	if (typeof window !== "undefined") {
+		window.dispatchEvent(new CustomEvent("rutascan:session-changed"));
+	}
 }
 
 export function clearSession(reason: "expired" | "logout" = "logout"): void {

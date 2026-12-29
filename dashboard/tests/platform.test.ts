@@ -86,3 +86,52 @@ describe("platform key storage", () => {
 		}
 	});
 });
+
+const { addDays, addMonths, companyHealth, csvCell, formatBytes } =
+	await import("../src/lib/platform.ts");
+
+describe("platform helpers", () => {
+	it("formats byte sizes cleanly", () => {
+		assert.equal(formatBytes(0), "0 B");
+		assert.equal(formatBytes(512), "512 B");
+		assert.equal(formatBytes(2048), "2.0 KB");
+		assert.equal(formatBytes(5 * 1024 * 1024), "5.00 MB");
+	});
+
+	it("escapes CSV cells with embedded quotes", () => {
+		assert.equal(csvCell('Empresa "Alpha", C.A.'), '"Empresa ""Alpha"", C.A."');
+		assert.equal(csvCell(null), '""');
+	});
+
+	it("computes company health states accurately", () => {
+		const base = {
+			id: "1",
+			name: "Demo",
+			tax_id: "J-1",
+			license_key: "RUTA-1",
+			subscription_status: "ACTIVE",
+			expiration_date: addDays(90),
+			max_trucks: 10,
+			is_active: true,
+			created_at: "2026-01-01T00:00:00Z",
+			active_devices: 2,
+			users_count: 5,
+			trucks_count: 3,
+		};
+		assert.equal(companyHealth(base), "OPERATIVA");
+		assert.equal(companyHealth({ ...base, expiration_date: addDays(5) }), "POR_VENCER");
+		assert.equal(companyHealth({ ...base, expiration_date: "2020-01-01" }), "VENCIDA");
+		assert.equal(
+			companyHealth({ ...base, subscription_status: "SUSPENDED" }),
+			"SUSPENDIDA",
+		);
+		assert.equal(companyHealth({ ...base, is_active: false }), "INACTIVA");
+	});
+
+	it("extends renewal dates forward from today when expired", () => {
+		const extended = addMonths(12, "2020-01-01");
+		const expected = addMonths(12);
+		assert.equal(extended, expected);
+	});
+});
+

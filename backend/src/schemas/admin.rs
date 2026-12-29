@@ -7,9 +7,7 @@ use uuid::Uuid;
 
 use crate::core::security::is_valid_pin_format;
 use crate::error::AppError;
-use crate::models::{
-    DetailStatus, Role, RouteStatus, SecurityEventType, SubscriptionStatus,
-};
+use crate::models::{DetailStatus, Role, RouteStatus, SecurityEventType, SubscriptionStatus};
 
 // ------------------------------------------------------------------ shared --
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -230,11 +228,17 @@ impl ProductCreate {
     pub fn validate(&self) -> Result<(), AppError> {
         let b_len = self.barcode_qr.chars().count();
         if !(1..=255).contains(&b_len) {
-            return Err(AppError::validation("barcode_qr", "Debe tener entre 1 y 255 caracteres"));
+            return Err(AppError::validation(
+                "barcode_qr",
+                "Debe tener entre 1 y 255 caracteres",
+            ));
         }
         let d_len = self.description.chars().count();
         if !(1..=300).contains(&d_len) {
-            return Err(AppError::validation("description", "Debe tener entre 1 y 300 caracteres"));
+            return Err(AppError::validation(
+                "description",
+                "Debe tener entre 1 y 300 caracteres",
+            ));
         }
         if self.unit.chars().count() > 20 {
             return Err(AppError::validation("unit", "Máximo 20 caracteres"));
@@ -265,13 +269,19 @@ impl ProductUpdate {
         if let Some(b) = &self.barcode_qr {
             let len = b.chars().count();
             if !(1..=255).contains(&len) {
-                return Err(AppError::validation("barcode_qr", "Debe tener entre 1 y 255 caracteres"));
+                return Err(AppError::validation(
+                    "barcode_qr",
+                    "Debe tener entre 1 y 255 caracteres",
+                ));
             }
         }
         if let Some(d) = &self.description {
             let len = d.chars().count();
             if !(1..=300).contains(&len) {
-                return Err(AppError::validation("description", "Debe tener entre 1 y 300 caracteres"));
+                return Err(AppError::validation(
+                    "description",
+                    "Debe tener entre 1 y 300 caracteres",
+                ));
             }
         }
         if let Some(u) = &self.unit
@@ -367,7 +377,10 @@ pub struct BulkAssignRequest {
 impl BulkAssignRequest {
     pub fn validate(&self) -> Result<(), AppError> {
         if self.items.is_empty() || self.items.len() > 2000 {
-            return Err(AppError::validation("items", "Debe contener entre 1 y 2000 ítems"));
+            return Err(AppError::validation(
+                "items",
+                "Debe contener entre 1 y 2000 ítems",
+            ));
         }
         for item in &self.items {
             if !(1..=100_000).contains(&item.assigned_quantity) {
@@ -465,14 +478,23 @@ impl CompanyCreateRequest {
     pub fn validate(&self) -> Result<(), AppError> {
         let name_len = self.name.chars().count();
         if !(2..=200).contains(&name_len) {
-            return Err(AppError::validation("name", "Debe tener entre 2 y 200 caracteres"));
+            return Err(AppError::validation(
+                "name",
+                "Debe tener entre 2 y 200 caracteres",
+            ));
         }
         let tax_len = self.tax_id.chars().count();
         if !(3..=50).contains(&tax_len) {
-            return Err(AppError::validation("tax_id", "Debe tener entre 3 y 50 caracteres"));
+            return Err(AppError::validation(
+                "tax_id",
+                "Debe tener entre 3 y 50 caracteres",
+            ));
         }
         if !(1..=10_000).contains(&self.max_trucks) {
-            return Err(AppError::validation("max_trucks", "Debe estar entre 1 y 10000"));
+            return Err(AppError::validation(
+                "max_trucks",
+                "Debe estar entre 1 y 10000",
+            ));
         }
         let ced_len = self.admin_cedula.chars().count();
         if !(3..=32).contains(&ced_len) {
@@ -489,7 +511,10 @@ impl CompanyCreateRequest {
             ));
         }
         if !is_valid_pin_format(&self.admin_pin) {
-            return Err(AppError::validation("admin_pin", "El PIN debe tener 4 dígitos"));
+            return Err(AppError::validation(
+                "admin_pin",
+                "El PIN debe tener 4 dígitos",
+            ));
         }
         Ok(())
     }
@@ -522,7 +547,10 @@ impl CompanyLicenseUpdate {
         if let Some(m) = self.max_trucks
             && !(1..=10_000).contains(&m)
         {
-            return Err(AppError::validation("max_trucks", "Debe estar entre 1 y 10000"));
+            return Err(AppError::validation(
+                "max_trucks",
+                "Debe estar entre 1 y 10000",
+            ));
         }
         Ok(())
     }
@@ -542,4 +570,294 @@ pub struct CompanyOut {
     pub active_devices: i64,
     pub users_count: i64,
     pub trucks_count: i64,
+    pub routes_count: i64,
+    pub routes_today: i64,
+    pub scans_7d: i64,
+    pub security_events_7d: i64,
+    pub last_activity_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CompanyProfileUpdate {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub tax_id: Option<String>,
+    #[serde(default)]
+    pub subscription_status: Option<SubscriptionStatus>,
+    #[serde(default)]
+    pub expiration_date: Option<NaiveDate>,
+    #[serde(default)]
+    pub max_trucks: Option<i32>,
+    #[serde(default)]
+    pub is_active: Option<bool>,
+}
+
+impl CompanyProfileUpdate {
+    pub fn validate(&self) -> Result<(), AppError> {
+        if let Some(name) = &self.name {
+            let len = name.trim().chars().count();
+            if !(2..=200).contains(&len) {
+                return Err(AppError::validation(
+                    "name",
+                    "Debe tener entre 2 y 200 caracteres",
+                ));
+            }
+        }
+        if let Some(tax) = &self.tax_id {
+            let len = tax.trim().chars().count();
+            if !(3..=50).contains(&len) {
+                return Err(AppError::validation(
+                    "tax_id",
+                    "Debe tener entre 3 y 50 caracteres",
+                ));
+            }
+        }
+        if let Some(m) = self.max_trucks
+            && !(1..=10_000).contains(&m)
+        {
+            return Err(AppError::validation(
+                "max_trucks",
+                "Debe estar entre 1 y 10000",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct BulkRenewRequest {
+    pub company_ids: Vec<Uuid>,
+    pub months: i32,
+}
+
+impl BulkRenewRequest {
+    pub fn validate(&self) -> Result<(), AppError> {
+        if self.company_ids.is_empty() || self.company_ids.len() > 200 {
+            return Err(AppError::validation(
+                "company_ids",
+                "Seleccione entre 1 y 200 empresas",
+            ));
+        }
+        if !(1..=60).contains(&self.months) {
+            return Err(AppError::validation(
+                "months",
+                "Los meses deben estar entre 1 y 60",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BulkRenewResult {
+    pub updated: usize,
+    pub companies: Vec<CompanyOut>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformTotals {
+    pub companies: i64,
+    pub users: i64,
+    pub active_users: i64,
+    pub trucks: i64,
+    pub active_trucks: i64,
+    pub max_trucks_capacity: i64,
+    pub products: i64,
+    pub routes_total: i64,
+    pub routes_today: i64,
+    pub routes_in_progress: i64,
+    pub scans_total: i64,
+    pub scans_today: i64,
+    pub scans_7d: i64,
+    pub deliveries_7d: i64,
+    pub rejections_7d: i64,
+    pub security_events_7d: i64,
+    pub devices_total: i64,
+    pub devices_active: i64,
+    pub devices_blocked: i64,
+    pub pod_files_count: i64,
+    pub pod_storage_bytes: i64,
+    pub sync_batches_7d: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformDailyPoint {
+    pub date: String,
+    pub deliveries: i64,
+    pub rejections: i64,
+    pub loads: i64,
+    pub security_events: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformCompanyRank {
+    pub id: Uuid,
+    pub name: String,
+    pub tax_id: String,
+    pub trucks_count: i64,
+    pub max_trucks: i32,
+    pub active_devices: i64,
+    pub routes_today: i64,
+    pub scans_7d: i64,
+    pub security_events_7d: i64,
+    pub last_activity_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformSecurityCount {
+    pub event_type: SecurityEventType,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformSystemInfo {
+    pub version: String,
+    pub environment: String,
+    pub database_engine: String,
+    pub database_ok: bool,
+    pub cache_backend: String,
+    pub report_timezone: String,
+    pub device_ttl_days: i64,
+    pub max_upload_mb: usize,
+    pub seed_demo_data: bool,
+    pub demo_read_only: bool,
+    pub revoked_tokens_count: i64,
+    pub server_time_utc: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformOverviewOut {
+    pub totals: PlatformTotals,
+    pub daily_activity: Vec<PlatformDailyPoint>,
+    pub top_companies: Vec<PlatformCompanyRank>,
+    pub security_breakdown: Vec<PlatformSecurityCount>,
+    pub system: PlatformSystemInfo,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompanyDetailStats {
+    pub products_count: i64,
+    pub routes_total: i64,
+    pub routes_today: i64,
+    pub routes_in_progress: i64,
+    pub scans_total: i64,
+    pub scans_7d: i64,
+    pub deliveries_7d: i64,
+    pub rejections_7d: i64,
+    pub security_events_30d: i64,
+    pub pod_files_count: i64,
+    pub pod_storage_bytes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformTruckItem {
+    pub id: Uuid,
+    pub license_plate: String,
+    pub model: Option<String>,
+    pub is_active: bool,
+    pub assigned_driver_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformRouteItem {
+    pub id: Uuid,
+    pub route_date: NaiveDate,
+    pub status: RouteStatus,
+    pub truck_plate: Option<String>,
+    pub driver_name: Option<String>,
+    pub assigned_units: i64,
+    pub delivered_units: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformCompanyDetailOut {
+    pub company: CompanyOut,
+    pub stats: CompanyDetailStats,
+    pub users: Vec<UserOut>,
+    pub trucks: Vec<PlatformTruckItem>,
+    pub devices: Vec<DeviceOut>,
+    pub recent_routes: Vec<PlatformRouteItem>,
+    pub recent_security_events: Vec<SecurityEventOut>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformUserItem {
+    pub id: Uuid,
+    pub company_id: Uuid,
+    pub company_name: String,
+    pub user_cedula: String,
+    pub full_name: String,
+    pub role: Role,
+    pub is_active: bool,
+    pub last_login_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformDeviceItem {
+    pub id: Uuid,
+    pub company_id: Uuid,
+    pub company_name: String,
+    pub device_uuid: String,
+    pub platform: Option<String>,
+    pub app_version: Option<String>,
+    pub is_active: bool,
+    pub is_within_ttl: bool,
+    pub first_seen_at: Option<DateTime<Utc>>,
+    pub last_seen_at: Option<DateTime<Utc>>,
+    pub user: Option<UserBrief>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformSecurityEventItem {
+    pub id: Uuid,
+    pub company_id: Uuid,
+    pub company_name: String,
+    pub event_type: SecurityEventType,
+    pub created_at: DateTime<Utc>,
+    pub device_uuid: Option<String>,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub detail: Option<Value>,
+    pub user: Option<UserBrief>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ImpersonateRequest {
+    #[serde(default)]
+    pub user_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UnlockRateLimitRequest {
+    pub scope: String,
+    pub key: String,
+}
+
+impl UnlockRateLimitRequest {
+    pub fn validate(&self) -> Result<(), AppError> {
+        if !matches!(
+            self.scope.as_str(),
+            "pin-login" | "login-ip" | "platform-key"
+        ) {
+            return Err(AppError::validation(
+                "scope",
+                "Debe ser pin-login, login-ip o platform-key",
+            ));
+        }
+        if self.key.trim().is_empty() || self.key.trim().len() > 128 {
+            return Err(AppError::validation(
+                "key",
+                "Ingrese una cédula o dirección IP válida",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PurgeTokensOut {
+    pub purged: u64,
+    pub remaining: i64,
 }

@@ -1398,3 +1398,266 @@ async fn qa_validation_422_float_guard_and_concurrent_device_register() {
     }
 }
 
+#[tokio::test]
+async fn super_admin_platform_control_center() {
+    let env = setup_tenant(Settings::default()).await;
+    let pkey = env.state.settings.platform_api_key.as_str();
+
+    // 1. Overview returns totals, 14-day daily activity, top companies, system info
+    let (st, _, body) = send(
+        &env.app,
+        Method::GET,
+        "/api/v1/platform/overview",
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let ov = json_body(&body);
+    assert!(ov["totals"]["companies"].as_i64().unwrap() >= 1);
+    assert_eq!(ov["daily_activity"].as_array().unwrap().len(), 14);
+    assert_eq!(ov["system"]["database_ok"], true);
+    assert_eq!(ov["system"]["database_engine"], "sqlite");
+
+    // 2. Company detail returns users, trucks, devices, routes, security events
+    let (st, _, body) = send(
+        &env.app,
+        Method::GET,
+        &format!("/api/v1/platform/companies/{}/detail", env.company_id),
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let detail = json_body(&body);
+    assert_eq!(detail["company"]["id"], env.company_id.to_string());
+    assert!(detail["users"].as_array().unwrap().len() >= 2);
+    assert!(!detail["trucks"].as_array().unwrap().is_empty());
+
+    // 3. Edit company profile (name & max_trucks)
+    let (st, _, body) = send(
+        &env.app,
+        Method::PATCH,
+        &format!("/api/v1/platform/companies/{}", env.company_id),
+        &[("X-Platform-Key", pkey)],
+        Some(json!({"name": "Empresa Actualizada SA", "max_trucks": 15})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(json_body(&body)["name"], "Empresa Actualizada SA");
+    assert_eq!(json_body(&body)["max_trucks"], 15);
+
+    // 4. Rotate license key generates a fresh RUTA-* key
+    let old_key = json_body(&body)["license_key"].as_str().unwrap().to_string();
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        &format!("/api/v1/platform/companies/{}/rotate-license", env.company_id),
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let new_key = json_body(&body)["license_key"].as_str().unwrap().to_string();
+    assert!(new_key.starts_with("RUTA-"));
+    assert_ne!(old_key, new_key);
+
+    // 5. Bulk renew extends expiration forward
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        "/api/v1/platform/companies/bulk-renew",
+        &[("X-Platform-Key", pkey)],
+        Some(json!({"company_ids": [env.company_id], "months": 6})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(json_body(&body)["updated"], 1);
+
+    // 6. Create user inside company + list global users + update + reset PIN
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        &format!("/api/v1/platform/companies/{}/users", env.company_id),
+        &[("X-Platform-Key", pkey)],
+        Some(json!({
+            "user_cedula": "77889900",
+            "full_name": "Bodega SuperAdmin",
+            "role": "WAREHOUSE",
+            "pin": "4321"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let created_uid = json_body(&body)["id"].as_str().unwrap().to_string();
+
+    let (st, _, body) = send(
+        &env.app,
+        Method::GET,
+        "/api/v1/platform/users?search=Bodega",
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(
+        json_body(&body)
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|u| u["id"] == created_uid)
+    );
+
+    let (st, _, body) = send(
+        &env.app,
+        Method::PATCH,
+        &format!("/api/v1/platform/users/{created_uid}"),
+        &[("X-Platform-Key", pkey)],
+        Some(json!({"full_name": "Bodega Editado", "is_active": false})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(json_body(&body)["full_name"], "Bodega Editado");
+    assert_eq!(json_body(&body)["is_active"], false);
+
+    let (st, _, _) = send(
+        &env.app,
+        Method::POST,
+        &format!("/api/v1/platform/users/{created_uid}/reset-pin"),
+        &[("X-Platform-Key", pkey)],
+        Some(json!({"pin": "9876"})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    // 7. Impersonate company returns working admin JWT
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        &format!("/api/v1/platform/companies/{}/impersonate", env.company_id),
+        &[("X-Platform-Key", pkey)],
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let token = json_body(&body)["access_token"].as_str().unwrap().to_string();
+    let auth_header = format!("Bearer {token}");
+    let (st, _, _) = send(
+        &env.app,
+        Method::GET,
+        "/api/v1/admin/dashboard/summary",
+        &[("authorization", &auth_header)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    // 8. Global devices list + block/unblock/release
+    let company = rutiva_backend::services::licensing::get_company_by_id(&env.state.db, env.company_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let dev = rutiva_backend::services::licensing::register_device(
+        &env.state.db,
+        &env.state.settings,
+        &company,
+        "plat-dev-123456",
+        Some(env.driver_id),
+        Some("android"),
+        Some("1.1.0"),
+        false,
+    )
+    .await
+    .unwrap();
+
+    let (st, _, body) = send(
+        &env.app,
+        Method::GET,
+        "/api/v1/platform/devices?status=active",
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(
+        json_body(&body)
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["id"] == dev.id.to_string())
+    );
+
+    let (st, _, _) = send(
+        &env.app,
+        Method::POST,
+        &format!(
+            "/api/v1/platform/companies/{}/devices/{}/block",
+            env.company_id, dev.id
+        ),
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _, _) = send(
+        &env.app,
+        Method::POST,
+        &format!(
+            "/api/v1/platform/companies/{}/devices/{}/unblock",
+            env.company_id, dev.id
+        ),
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _, _) = send(
+        &env.app,
+        Method::DELETE,
+        &format!(
+            "/api/v1/platform/companies/{}/devices/{}",
+            env.company_id, dev.id
+        ),
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    // 9. Global security events + maintenance tools
+    let (st, _, body) = send(
+        &env.app,
+        Method::GET,
+        "/api/v1/platform/security-events?limit=20",
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(json_body(&body).is_array());
+
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        "/api/v1/platform/maintenance/purge-revoked-tokens",
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(json_body(&body)["remaining"].is_number());
+
+    let (st, _, _) = send(
+        &env.app,
+        Method::POST,
+        "/api/v1/platform/maintenance/unlock-rate-limit",
+        &[("X-Platform-Key", pkey)],
+        Some(json!({"scope": "pin-login", "key": "12345678"})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+

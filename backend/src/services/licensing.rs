@@ -45,7 +45,10 @@ pub fn device_from_row(r: &DbRow) -> Device {
     }
 }
 
-pub async fn get_company_by_id(db: &DbPool, company_id: Uuid) -> Result<Option<Company>, sqlx::Error> {
+pub async fn get_company_by_id(
+    db: &DbPool,
+    company_id: Uuid,
+) -> Result<Option<Company>, sqlx::Error> {
     let row = db
         .fetch_optional(
             "SELECT id, name, tax_id, license_key, subscription_status, expiration_date,
@@ -277,8 +280,12 @@ pub async fn register_device(
     }
 
     let id = Uuid::new_v4();
-    let plat = platform.filter(|s| !s.is_empty()).map(|s| s.chars().take(32).collect::<String>());
-    let ver = app_version.filter(|s| !s.is_empty()).map(|s| s.chars().take(32).collect::<String>());
+    let plat = platform
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(32).collect::<String>());
+    let ver = app_version
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(32).collect::<String>());
 
     let insert_res = db
         .execute(
@@ -370,6 +377,26 @@ pub async fn block_device(
             &[
                 DbParam::Bool(false),
                 DbParam::OptUuid(None),
+                DbParam::DateTime(utcnow()),
+                DbParam::Uuid(device_id),
+                DbParam::Uuid(company_id),
+            ],
+        )
+        .await?;
+    Ok(affected > 0)
+}
+
+pub async fn unblock_device(
+    db: &DbPool,
+    company_id: Uuid,
+    device_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let affected = db
+        .execute(
+            "UPDATE devices SET is_active = $1, updated_at = $2
+             WHERE id = $3 AND company_id = $4",
+            &[
+                DbParam::Bool(true),
                 DbParam::DateTime(utcnow()),
                 DbParam::Uuid(device_id),
                 DbParam::Uuid(company_id),
