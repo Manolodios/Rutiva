@@ -1801,7 +1801,7 @@ async fn unlock_rate_limit(
     let key = payload.key.trim();
     state.cache.reset_rate_limit(&payload.scope, key).await;
     Ok(Json(Message::ok(format!(
-        "Bloqueo eliminado para {} ({}).",
-        key, payload.scope
+        "Bloqueo eliminado para {key} ({}).",
+        payload.scope
     ))))
 }
