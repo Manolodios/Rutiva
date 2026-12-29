@@ -888,14 +888,10 @@ async fn bulk_renew_companies(
         let Some(mut company) = licensing::get_company_by_id(&state.db, *company_id).await? else {
             continue;
         };
-        let base_date = if company.expiration_date > today {
-            company.expiration_date
-        } else {
-            today
-        };
+        let base_date = company.expiration_date.max(today);
         let next_exp = base_date
             .checked_add_months(Months::new(payload.months as u32))
-            .unwrap_or(base_date + Duration::days(30 * payload.months as i64));
+            .unwrap_or_else(|| base_date + Duration::days(30 * payload.months as i64));
 
         company.expiration_date = next_exp;
         state
