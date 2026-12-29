@@ -1400,7 +1400,7 @@ async fn qa_validation_422_float_guard_and_concurrent_device_register() {
 
 #[tokio::test]
 async fn super_admin_platform_control_center() {
-    let env = setup_env().await;
+    let env = setup_tenant(Settings::default()).await;
     let pkey = env.state.settings.platform_api_key.as_str();
 
     // 1. Overview returns totals, 14-day daily activity, top companies, system info
