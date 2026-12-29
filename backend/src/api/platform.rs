@@ -1571,24 +1571,22 @@ async fn list_global_devices(
         sql.push_str(&format!(" AND d.company_id = ${idx}"));
         params.push(DbParam::Uuid(cid));
     }
-    if let Some(status) = q.status.as_deref() {
-        match status {
-            "active" => {
-                let i1 = params.len() + 1;
-                let i2 = params.len() + 2;
-                sql.push_str(&format!(
-                    " AND d.is_active = ${i1} AND d.last_seen_at >= ${i2}"
-                ));
-                params.push(DbParam::Bool(true));
-                params.push(DbParam::DateTime(threshold));
-            }
-            "blocked" => {
-                let i1 = params.len() + 1;
-                sql.push_str(&format!(" AND d.is_active = ${i1}"));
-                params.push(DbParam::Bool(false));
-            }
-            _ => {}
+    match q.status.as_deref() {
+        Some("active") => {
+            let i1 = params.len() + 1;
+            let i2 = params.len() + 2;
+            sql.push_str(&format!(
+                " AND d.is_active = ${i1} AND d.last_seen_at >= ${i2}"
+            ));
+            params.push(DbParam::Bool(true));
+            params.push(DbParam::DateTime(threshold));
         }
+        Some("blocked") => {
+            let i1 = params.len() + 1;
+            sql.push_str(&format!(" AND d.is_active = ${i1}"));
+            params.push(DbParam::Bool(false));
+        }
+        _ => {}
     }
     if let Some(search) = q
         .search
