@@ -1,48 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, Check, Copy, Monitor, Smartphone } from "lucide-react";
-import { APK_URLS, APP_URL, DEMO_CREDENTIALS, DESKTOP_URL } from "@/lib/site";
-
-type CopyKey = "adminCedula" | "adminPin";
-
-const CREDENTIAL_ROWS: Array<{ key: CopyKey; label: string; value: string }> = [
-  { key: "adminCedula", label: "Cédula", value: DEMO_CREDENTIALS.adminCedula },
-  { key: "adminPin", label: "PIN", value: DEMO_CREDENTIALS.adminPin },
-];
+import { ArrowUpRight, Check, FlaskConical, Lock, Monitor, Smartphone } from "lucide-react";
+import { APK_URLS, APP_URL, DEMO_CREDENTIALS, DEMO_URL, DESKTOP_URL, WA_URL } from "@/lib/site";
 
 export function DemoSection() {
-  const [copied, setCopied] = useState<CopyKey | null>(null);
-
-  async function copyValue(key: CopyKey, value: string) {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-      } else {
-        throw new Error("Clipboard no disponible");
-      }
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = value;
-      textarea.setAttribute("readonly", "");
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand("copy");
-      } catch {
-        /* sin portapapeles */
-      }
-      document.body.removeChild(textarea);
-    }
-
-    setCopied(key);
-    window.setTimeout(() => {
-      setCopied((current) => (current === key ? null : current));
-    }, 2000);
-  }
-
   return (
     <section id="demo" aria-labelledby="demo-title" className="bg-sea py-20 text-ink md:py-28">
       <div className="shell relative z-20 grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
@@ -57,34 +18,32 @@ export function DemoSection() {
             La demo está abierta.
           </h2>
           <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-ink/85 md:text-xl">
-            Entra al panel con estos datos y recorre rutas, mapa, camiones y reportes. Es una empresa de ejemplo en Cabimas y la demo es de solo lectura: puedes mirar todo sin romper nada.
+            Recorre el panel completo sin crear cuenta ni escribir claves. Corre directamente en tu navegador con datos ficticios de una distribuidora en Cabimas, totalmente aislada del sistema real.
           </p>
 
           <ul className="mt-8 space-y-3 text-ink">
             <li className="flex items-start gap-3">
               <Check className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>
-                Abre <strong>rutascan.onrender.com/app/</strong> y pulsa «Ver credenciales de demostración», o escribe los datos de la tarjeta.
-              </span>
+              <span>Entra con un solo clic y explora Panel, Mapa en vivo, Rutas, Camiones y Seguridad.</span>
             </li>
             <li className="flex items-start gap-3">
               <Check className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>Dentro puedes navegar por Panel, Mapa en vivo, Rutas, Camiones y Reportes.</span>
+              <span>No está conectada a ningún servidor real ni guarda cambios: imposible usarla como cuenta oficial.</span>
             </li>
             <li className="flex items-start gap-3">
               <Check className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>La app del conductor también tiene usuario de demostración.</span>
+              <span>Cuando quieras probar con tus camiones reales, te activamos tu empresa con 30 días gratis.</span>
             </li>
           </ul>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
-              href={APP_URL}
+              href={DEMO_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink"
             >
-              Abrir el panel demo
+              Abrir demo interactiva
               <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
             </a>
             <a
@@ -111,87 +70,69 @@ export function DemoSection() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-                  Acceso al panel
+                  Entorno simulado
                 </p>
                 <p className="mt-1 text-xl font-semibold leading-snug">
                   {DEMO_CREDENTIALS.company}
                 </p>
                 <p className="text-[15px] text-muted">
-                  Empresa de ejemplo · {DEMO_CREDENTIALS.city}
+                  Empresa ficticia · {DEMO_CREDENTIALS.city}
                 </p>
               </div>
-              <span className="hidden shrink-0 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white sm:inline-flex">
-                Solo lectura
+              <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white sm:inline-flex">
+                <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                Solo demo
               </span>
             </div>
 
-            <dl className="mt-6 space-y-3">
-              {CREDENTIAL_ROWS.map((row) => {
-                const isCopied = copied === row.key;
-                return (
-                  <div
-                    key={row.key}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-bone px-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-                        {row.label}
-                      </dt>
-                      <dd className="text-xl font-semibold tabular-nums tracking-[0.02em] text-ink">
-                        {row.value}
-                      </dd>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => copyValue(row.key, row.value)}
-                      aria-label={
-                        isCopied
-                          ? row.key === "adminPin"
-                            ? "PIN copiado"
-                            : "Cédula copiada"
-                          : row.key === "adminPin"
-                            ? "Copiar PIN de la demo"
-                            : "Copiar cédula de la demo"
-                      }
-                      className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border-2 border-ink/30 px-4 text-sm font-semibold text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white"
-                    >
-                      {isCopied ? (
-                        <>
-                          <Check className="h-4 w-4" aria-hidden="true" />
-                          Copiado
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-4 w-4" aria-hidden="true" />
-                          Copiar
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </dl>
+            <div className="mt-6 space-y-3">
+              <div className="rounded-2xl border border-ink/10 bg-bone px-4 py-3.5">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+                  Acceso inmediato
+                </p>
+                <p className="mt-1 text-[15px] leading-relaxed text-ink">
+                  No necesitas usuario ni PIN. Pulsa <strong>«Abrir demo interactiva»</strong> y navega por todas las pantallas al instante.
+                </p>
+              </div>
 
-            <p className="mt-4 rounded-2xl bg-bone px-4 py-3 text-[15px] leading-relaxed text-ink">
-              En el login también puedes pulsar <strong>«Ver credenciales de demostración»</strong> para entrar directo.
-            </p>
-
-            <div className="mt-6 border-t border-ink/10 pt-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-                App del conductor
-              </p>
-              <p className="mt-2 text-[15px] leading-relaxed text-ink">
-                Entra en la app con cédula <strong>{DEMO_CREDENTIALS.driverCedula}</strong> y PIN{" "}
-                <strong>{DEMO_CREDENTIALS.driverPin}</strong>.
-              </p>
-              <p className="mt-3 text-sm text-muted">
-                Los datos de la demo son de una empresa ficticia.
-              </p>
+              <div className="rounded-2xl border border-ink/10 bg-bone px-4 py-3.5">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+                  Desconectada del servidor real
+                </p>
+                <p className="mt-1 text-[15px] leading-relaxed text-ink">
+                  Todos los camiones, rutas, alertas y dispositivos son simulados en tu navegador. Las ediciones y exportaciones reales requieren una licencia activa.
+                </p>
+              </div>
             </div>
 
-            <p role="status" aria-live="polite" className="sr-only">
-              {copied ? "Dato copiado al portapapeles." : ""}
-            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-5">
+              <div>
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  ¿Ya eres cliente?
+                </p>
+                <p className="mt-1 text-sm text-muted">
+                  Entra al sistema oficial con tu cédula y PIN.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={APP_URL}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-2 border-ink/25 px-4 text-sm font-semibold text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white"
+                >
+                  Entrar al panel
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a
+                  href={WA_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 items-center justify-center rounded-full bg-ink px-4 text-sm font-semibold text-paper transition-colors hover:bg-brand hover:text-white"
+                >
+                  Pedir 30 días gratis
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -20,6 +20,7 @@ import { DriverTodayView } from "@/components/driver/driver-today-view";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/lib/auth";
+import { isDemoMode } from "@/lib/demo-mode";
 import { useHash } from "@/lib/use-hash";
 
 type Route = {
@@ -53,8 +54,8 @@ const DRIVER_ROUTES: Record<string, Route> = {
 function App() {
 	const { logged, user } = useAuth();
 	const hash = useHash();
-	// The SaaS-operator panel is not part of the driver's workspace.
-	const platformMode = hash === PLATFORM_HASH && user?.role !== "DRIVER";
+	// The SaaS-operator panel is not part of the driver's workspace or demo mode.
+	const platformMode = hash === PLATFORM_HASH && user?.role !== "DRIVER" && !isDemoMode();
 
 	return (
 		<>

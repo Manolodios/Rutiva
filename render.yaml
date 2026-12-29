@@ -30,11 +30,11 @@ services:
       - key: REDIS_URL
         sync: false
       - key: SEED_DEMO_DATA
-        value: "true"
+        value: "false"
       - key: DEMO_READ_ONLY
         value: "true"
       - key: DEMO_AUTO_REFRESH
-        value: "true"
+        value: "false"
       - key: WEB_DIR
         value: /app/web
       - key: LANDING_DIR

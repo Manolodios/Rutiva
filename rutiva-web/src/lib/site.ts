@@ -1,5 +1,6 @@
 export const SITE_URL = "https://rutascan.onrender.com";
 export const APP_URL = "/app/";
+export const DEMO_URL = "/app/?demo=1";
 
 export const WA_URL =
   "https://wa.me/584121640277?text=Hola%2C%20quiero%20probar%20Rutiva";

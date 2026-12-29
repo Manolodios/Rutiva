@@ -3,6 +3,14 @@
  * JWT session persisted in localStorage with automatic refresh-on-401.
  */
 
+import {
+	exitDemoMode,
+	getDemoSession,
+	handleDemoApi,
+	isDemoMode,
+	throwDemoDownloadError,
+} from "@/lib/demo-mode";
+
 const STORAGE_KEY = "rutascan.session.v1";
 
 /** Flag consumed by the login screen after a forced logout. */
@@ -70,6 +78,7 @@ function loadSession(): Session | null {
 }
 
 export function getSession(): Session | null {
+	if (isDemoMode()) return getDemoSession();
 	return session;
 }
 
@@ -98,6 +107,7 @@ export function clearSession(reason: "expired" | "logout" = "logout"): void {
 }
 
 export function isLogged(): boolean {
+	if (isDemoMode()) return true;
 	return Boolean(session?.access_token && session?.user);
 }
 
@@ -185,6 +195,9 @@ export async function api<T = unknown>(
 	path: string,
 	{ expect = "json", ...opts }: ApiOptions = {},
 ): Promise<T> {
+	if (isDemoMode()) {
+		return (await handleDemoApi(path, opts.method)) as T;
+	}
 	const res = await request(path, opts);
 	if (!res.ok) throw await toApiError(res);
 
@@ -196,6 +209,7 @@ export async function api<T = unknown>(
 
 /** Downloads a server-generated file, honouring its Content-Disposition name. */
 export async function downloadFile(path: string, fallbackName: string): Promise<string> {
+	if (isDemoMode()) throwDemoDownloadError();
 	const res = await request(path, {});
 	if (!res.ok) throw await toApiError(res);
 
@@ -217,6 +231,7 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
 
 /** Opens a server-generated binary (e.g. a QR PNG) in a new tab. */
 export async function openBlobInTab(path: string): Promise<void> {
+	if (isDemoMode()) throwDemoDownloadError();
 	const res = await request(path, {});
 	if (!res.ok) throw await toApiError(res);
 
@@ -236,6 +251,10 @@ export async function login(cedula: string, pin: string): Promise<Session> {
 }
 
 export async function logout(): Promise<void> {
+	if (isDemoMode()) {
+		exitDemoMode();
+		return;
+	}
 	const refresh = session?.refresh_token;
 	try {
 		await api("/auth/logout", {

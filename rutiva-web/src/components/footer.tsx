@@ -3,6 +3,8 @@ import { ArrowUpRight, Download } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import {
   APK_URLS,
+  APP_URL,
+  DEMO_URL,
   DESKTOP_URL,
   WA_PHONE_DISPLAY,
   WA_PHONE_TEL,
@@ -61,12 +63,12 @@ export function Footer() {
             </p>
             <ul className="mt-4 space-y-2.5 text-[15px]">
               <li>
-                <Link href="#demo" className={linkClass}>
-                  Demo pública
-                </Link>
+                <a href={DEMO_URL} className={linkClass}>
+                  Demo interactiva
+                </a>
               </li>
               <li>
-                <a href="/app/" className={linkClass}>
+                <a href={APP_URL} className={linkClass}>
                   Entrar al panel
                 </a>
               </li>
