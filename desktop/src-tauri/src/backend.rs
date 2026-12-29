@@ -359,7 +359,8 @@ pub fn health_check() -> bool {
     };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(400)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(400)));
-    let req = format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nConnection: close\r\n\r\n");
+    let req =
+        format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nConnection: close\r\n\r\n");
     if stream.write_all(req.as_bytes()).is_err() {
         return false;
     }
@@ -400,7 +401,9 @@ mod tests {
             "sqlite:///home/user/.local/share/Rutiva/rutascan_demo.db"
         );
         assert_eq!(
-            sqlite_url_for_path(Path::new(r"C:\Users\Juan\AppData\Local\Rutiva\rutascan_demo.db")),
+            sqlite_url_for_path(Path::new(
+                r"C:\Users\Juan\AppData\Local\Rutiva\rutascan_demo.db"
+            )),
             "sqlite:///C:/Users/Juan/AppData/Local/Rutiva/rutascan_demo.db"
         );
     }
@@ -417,7 +420,11 @@ mod tests {
         fs::create_dir_all(install_dir.join("web")).unwrap();
         fs::create_dir_all(install_dir.join("landing")).unwrap();
         fs::write(install_dir.join("web").join("index.html"), b"<html></html>").unwrap();
-        fs::write(install_dir.join("landing").join("index.html"), b"<html></html>").unwrap();
+        fs::write(
+            install_dir.join("landing").join("index.html"),
+            b"<html></html>",
+        )
+        .unwrap();
         let bin = install_dir.join(BACKEND_BIN_NAME);
         fs::write(&bin, b"bin").unwrap();
 
@@ -450,7 +457,11 @@ mod tests {
         fs::write(repo.join("backend").join("Cargo.toml"), b"[package]\n").unwrap();
         fs::write(repo.join("web").join("index.html"), b"<html></html>").unwrap();
         fs::write(repo.join("landing").join("index.html"), b"<html></html>").unwrap();
-        let bin = repo.join("backend").join("target").join("release").join(BACKEND_BIN_NAME);
+        let bin = repo
+            .join("backend")
+            .join("target")
+            .join("release")
+            .join(BACKEND_BIN_NAME);
 
         let paths = resolve_runtime_paths(&repo, &bin, &data_dir);
         assert_eq!(paths.work_dir, repo.join("backend"));

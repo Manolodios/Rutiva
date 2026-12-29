@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { DesktopUpdaterProvider } from "@/components/desktop-updater";
 import { LoginForm } from "@/components/login-form";
 import { PlatformApp } from "@/components/platform/platform-app";
 import { RsDashboard } from "@/components/rs-dashboard";
@@ -58,15 +59,17 @@ function App() {
 	return (
 		<>
 			<TooltipProvider>
-				{platformMode ? (
-					<PlatformApp />
-				) : logged ? (
-					<AppShell>
-						{user?.role === "DRIVER" ? <DriverRouter /> : <Router />}
-					</AppShell>
-				) : (
-					<LoginForm />
-				)}
+				<DesktopUpdaterProvider>
+					{platformMode ? (
+						<PlatformApp />
+					) : logged ? (
+						<AppShell>
+							{user?.role === "DRIVER" ? <DriverRouter /> : <Router />}
+						</AppShell>
+					) : (
+						<LoginForm />
+					)}
+				</DesktopUpdaterProvider>
 			</TooltipProvider>
 			<LicenseBlockedNotice />
 			<Toaster position="top-right" richColors />
