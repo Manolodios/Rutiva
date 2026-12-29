@@ -141,7 +141,7 @@ jobs:
           Write-Host "SHA-256: $hash"
 
       - name: Subir artefacto Rutiva-Setup.exe
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Rutiva-Setup-Windows
           path: |

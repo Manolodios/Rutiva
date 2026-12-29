@@ -111,7 +111,7 @@ jobs:
         run: rm -f mobile/android/key.properties mobile/android/keystore/rutascan-release.jks
 
       - name: Subir artefacto Rutiva-Android-APKs
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Rutiva-Android-APKs
           path: |
@@ -123,7 +123,7 @@ jobs:
           retention-days: 30
 
       - name: Archivar símbolos de depuración (flutter symbolize)
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Rutiva-Android-Debug-Symbols
           path: mobile/build/app/outputs/symbols/
