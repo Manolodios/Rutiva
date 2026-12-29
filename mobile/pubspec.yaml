@@ -28,7 +28,7 @@ dependencies:
   audioplayers: ^6.1.0
   vibration: ^3.2.1
   # Proof of delivery
-  signature: ^5.4.1
+  signature: ^6.4.0
   # Misc
   uuid: ^4.4.0
   intl: ^0.19.0
