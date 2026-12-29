@@ -201,7 +201,7 @@ export function DriverRouteView() {
 						</div>
 						<a
 							className={buttonVariants({ variant: "outline", size: "sm" })}
-							href="/uploads/Rutiva-Celular.apk"
+							href="https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Celular.apk"
 							target="_blank"
 							rel="noreferrer"
 						>

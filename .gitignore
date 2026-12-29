@@ -17,7 +17,8 @@ CLAVES.txt
 
 # --- Backend runtime --------------------------------------------------
 backend/uploads/
-uploads/
+uploads/*
+!uploads/.gitkeep
 *.db
 *.sqlite3
 
@@ -74,8 +75,10 @@ desktop/out/
 desktop/*.log
 npm-debug.log*
 
-# --- OS / editor -------------------------------------------------------
+# --- OS / editor / local AI tooling -----------------------------------
 .superpowers/
+.taste-skill/
+opencode.json
 .DS_Store
 Thumbs.db
 desktop.ini

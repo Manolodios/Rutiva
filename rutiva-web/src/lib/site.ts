@@ -16,8 +16,10 @@ export const DEMO_CREDENTIALS = {
 };
 
 export const APK_URLS = {
-  modern: "/uploads/Rutiva-Celular.apk",
-  legacy: "/uploads/Rutiva-Celular-32bits.apk",
+  modern:
+    "https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Celular.apk",
+  legacy:
+    "https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Celular-32bits.apk",
 };
 
 export const PRICING = {

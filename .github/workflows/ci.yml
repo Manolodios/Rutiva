@@ -14,7 +14,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -40,7 +40,7 @@ jobs:
       run:
         working-directory: desktop/src-tauri
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Instalar dependencias del sistema (WebKitGTK)
         run: |
@@ -63,9 +63,9 @@ jobs:
       run:
         working-directory: dashboard
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
@@ -83,14 +83,38 @@ jobs:
       - name: Compilar el panel
         run: npm run build
 
+  landing:
+    name: Sitio comercial · lint y compilación (Next.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rutiva-web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: rutiva-web/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar lint (eslint)
+        run: npm run lint
+
+      - name: Compilar sitio comercial
+        run: npm run build
+
   mobile:
-    name: Móvil · pruebas (Flutter)
+    name: Móvil · análisis y pruebas (Flutter)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Instalar libsqlite3 (sqflite_common_ffi)
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
@@ -102,6 +126,9 @@ jobs:
 
       - name: Instalar dependencias
         run: flutter pub get
+
+      - name: Análisis estático (flutter analyze)
+        run: flutter analyze --no-fatal-infos
 
       - name: Ejecutar pruebas
         run: flutter test

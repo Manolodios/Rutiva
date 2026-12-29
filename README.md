@@ -14,7 +14,7 @@
 **[Abrir demo](https://rutascan.onrender.com/app/)** ·
 **[Sitio comercial](https://rutascan.onrender.com)** ·
 **[Guía de demostración](docs/GUION-DEMO.md)** ·
-**[Descargar APK](https://rutascan.onrender.com/uploads/Rutiva-Celular.apk)**
+**[Descargar APK](https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Celular.apk)**
 
 <img src="docs/capturas/01-panel.png" alt="Panel operativo de Rutiva" width="920">
 
@@ -66,8 +66,8 @@ La demostración está publicada las 24 horas y no depende de un equipo local.
 | Instalador para Windows (`.exe`) | https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Setup.exe |
 | Sitio comercial | https://rutascan.onrender.com |
 | Panel web | https://rutascan.onrender.com/app/ |
-| APK universal para Android | https://rutascan.onrender.com/uploads/Rutiva-Celular.apk |
-| APK para Android de 32 bits | https://rutascan.onrender.com/uploads/Rutiva-Celular-32bits.apk |
+| APK universal para Android | https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Celular.apk |
+| APK para Android de 32 bits | https://github.com/Manolodios/Rutiva/releases/latest/download/Rutiva-Celular-32bits.apk |
 
 > Render puede suspender el servicio gratuito durante periodos sin actividad.
 > Si no responde, espera 30–60 segundos para que vuelva a iniciar.
