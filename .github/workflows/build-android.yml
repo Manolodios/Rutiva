@@ -122,6 +122,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Archivar símbolos de depuración (flutter symbolize)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rutiva-Android-Debug-Symbols
+          path: mobile/build/app/outputs/symbols/
+          if-no-files-found: warn
+          retention-days: 90
+
       - name: Publicar Release en GitHub (tags v* o tag_release manual)
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag_release != '')
         uses: softprops/action-gh-release@v2

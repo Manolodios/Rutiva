@@ -50,7 +50,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
       });
       return;
     }
-    final bytes = await _controller.toPngBytes();
+    final bytes = await _controller.toPngBytes(width: 900);
     if (bytes == null || bytes.length < 64) {
       setState(() {
         _banner = 'No se pudo generar la imagen de la firma.';
@@ -66,8 +66,9 @@ class _SignatureScreenState extends State<SignatureScreen> {
     try {
       final photo = await _picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 60,
-        maxWidth: 1600,
+        imageQuality: 55,
+        maxWidth: 1280,
+        maxHeight: 1280,
       );
       if (photo == null) return;
       final bytes = await photo.readAsBytes();

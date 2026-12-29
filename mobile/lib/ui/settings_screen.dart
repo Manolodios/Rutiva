@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../core/config.dart';
@@ -9,6 +10,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../data/session_store.dart';
 import '../data/sync_engine.dart';
+import '../services/crash_reporter.dart';
 import '../services/update_checker.dart';
 import 'login_screen.dart';
 import 'server_url_dialog.dart';
@@ -37,6 +39,51 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _checking = false;
   bool _checkingUpdate = false;
+
+  Future<void> _showCrashLog() async {
+    final text = await CrashReporter.instance.exportText();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Registro de errores'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              text,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await CrashReporter.instance.clear();
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              if (mounted) _snack('Registro de errores limpiado.', ok: true);
+            },
+            child: const Text('Limpiar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cerrar'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: text));
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              if (mounted) {
+                _snack('Registro copiado al portapapeles.', ok: true);
+              }
+            },
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Copiar'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _checkForUpdate() async {
     setState(() => _checkingUpdate = true);
@@ -425,6 +472,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     label: const Text('Servidor'),
                   ),
                 ],
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _showCrashLog,
+                  icon: const Icon(Icons.bug_report_outlined, size: 16),
+                  label: const Text('Registro de errores'),
+                ),
               ),
             ],
           ),

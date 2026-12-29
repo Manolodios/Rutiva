@@ -67,6 +67,22 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
+                "scheduleBackgroundSync" -> {
+                    try {
+                        RutivaSyncWorker.schedule(applicationContext)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "cancelBackgroundSync" -> {
+                    try {
+                        RutivaSyncWorker.cancel(applicationContext)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }

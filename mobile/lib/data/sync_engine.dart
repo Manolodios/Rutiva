@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/config.dart';
+import '../services/background_sync.dart';
 import '../services/device_clock.dart';
 import '../services/location_service.dart';
 import 'api_client.dart';
@@ -552,6 +553,11 @@ class SyncEngine extends ChangeNotifier {
       podPendingCount = counts[2];
     }
     notifyListeners();
+    if (hasPending) {
+      unawaited(BackgroundSyncService.schedule());
+    } else {
+      unawaited(BackgroundSyncService.cancel());
+    }
   }
 
   // ---------------------------------------------------------------- internals --
