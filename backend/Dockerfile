@@ -1,4 +1,12 @@
-# Multi-stage Rust build for Rutiva backend (context: repository root)
+# Multi-stage Rust + Dashboard build for Rutiva (context: repository root)
+FROM node:22-slim AS web-builder
+
+WORKDIR /build/dashboard
+COPY dashboard/package.json dashboard/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY dashboard/ ./
+RUN npm run build
+
 FROM rust:1-bookworm AS builder
 
 WORKDIR /build
@@ -19,7 +27,7 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY --from=builder /build/backend/target/release/rutiva-backend /app/rutiva-backend
-COPY web /app/web
+COPY --from=web-builder /build/dashboard/dist /app/web
 COPY landing /app/landing
 COPY uploads /app/uploads
 RUN chown -R rutiva:rutiva /app/uploads

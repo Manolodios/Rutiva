@@ -31,11 +31,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		readIsLogged() ? getSession() : null,
 	);
 
-	// A failed token refresh clears the session inside the API client.
+	// Sync React state when tokens are updated (impersonation) or lost (failed refresh).
 	useEffect(() => {
 		const sync = () => setSession(readIsLogged() ? getSession() : null);
 		window.addEventListener("rutascan:session-lost", sync);
-		return () => window.removeEventListener("rutascan:session-lost", sync);
+		window.addEventListener("rutascan:session-changed", sync);
+		return () => {
+			window.removeEventListener("rutascan:session-lost", sync);
+			window.removeEventListener("rutascan:session-changed", sync);
+		};
 	}, []);
 
 	const signIn = useCallback(async (cedula: string, pin: string) => {
