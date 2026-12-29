@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod backend;
+mod updater;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,6 +21,10 @@ use url::Url;
 use crate::backend::{
     BackendProcess, HOME_URL, PORT, find_backend_binary, find_project, health_check,
 };
+use crate::updater::{
+    CURRENT_VERSION, SharedUpdater, UpdateInfo, UpdateProgress, download_and_install,
+    fetch_latest_release,
+};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
@@ -31,10 +36,37 @@ enum StartupState {
 }
 
 struct SharedStartup(Mutex<StartupState>);
+struct SharedBackend(Arc<BackendProcess>);
 
 #[tauri::command]
 fn get_startup_state(state: State<'_, SharedStartup>) -> StartupState {
     state.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+#[tauri::command]
+fn get_desktop_version() -> String {
+    CURRENT_VERSION.to_string()
+}
+
+#[tauri::command]
+async fn check_for_update() -> Result<UpdateInfo, String> {
+    fetch_latest_release().await
+}
+
+#[tauri::command]
+fn get_update_status(state: State<'_, SharedUpdater>) -> UpdateProgress {
+    state.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+#[tauri::command]
+async fn install_update(
+    app: tauri::AppHandle,
+    backend: State<'_, SharedBackend>,
+    download_url: String,
+    target_version: String,
+) -> Result<(), String> {
+    let proc = Arc::clone(&backend.0);
+    download_and_install(app, proc, download_url, target_version).await
 }
 
 fn set_startup_state(handle: &tauri::AppHandle, next: StartupState) {
@@ -81,10 +113,19 @@ fn is_internal_url(raw: &str) -> bool {
 fn main() {
     let process = Arc::new(BackendProcess::new());
     let process_on_exit = Arc::clone(&process);
+    let process_for_state = Arc::clone(&process);
 
     let app = tauri::Builder::default()
         .manage(SharedStartup(Mutex::new(StartupState::Loading)))
-        .invoke_handler(tauri::generate_handler![get_startup_state])
+        .manage(SharedBackend(process_for_state))
+        .manage(SharedUpdater::default())
+        .invoke_handler(tauri::generate_handler![
+            get_startup_state,
+            get_desktop_version,
+            check_for_update,
+            get_update_status,
+            install_update,
+        ])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(win) = app.get_webview_window("main") {
@@ -95,35 +136,31 @@ fn main() {
         .setup(move |app| {
             let nav_handle = app.handle().clone();
             let new_win_handle = app.handle().clone();
-            let _win = WebviewWindowBuilder::new(
-                app,
-                "main",
-                WebviewUrl::App("index.html".into()),
-            )
-            .title("Rutiva")
-            .inner_size(1440.0, 900.0)
-            .min_inner_size(1024.0, 700.0)
-            .resizable(true)
-            .on_navigation(move |url| {
-                let s = url.as_str();
-                if is_internal_url(s) {
-                    return true;
-                }
-                let _ = nav_handle.opener().open_url(s, None::<&str>);
-                false
-            })
-            .on_new_window(move |url, _features| {
-                let s = url.as_str();
-                if s.starts_with("blob:") || s.starts_with("data:") {
-                    return NewWindowResponse::Allow;
-                }
-                if !is_internal_url(s) {
-                    let _ = new_win_handle.opener().open_url(s, None::<&str>);
-                    return NewWindowResponse::Deny;
-                }
-                NewWindowResponse::Allow
-            })
-            .build()?;
+            let _win = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("Rutiva")
+                .inner_size(1440.0, 900.0)
+                .min_inner_size(1024.0, 700.0)
+                .resizable(true)
+                .on_navigation(move |url| {
+                    let s = url.as_str();
+                    if is_internal_url(s) {
+                        return true;
+                    }
+                    let _ = nav_handle.opener().open_url(s, None::<&str>);
+                    false
+                })
+                .on_new_window(move |url, _features| {
+                    let s = url.as_str();
+                    if s.starts_with("blob:") || s.starts_with("data:") {
+                        return NewWindowResponse::Allow;
+                    }
+                    if !is_internal_url(s) {
+                        let _ = new_win_handle.opener().open_url(s, None::<&str>);
+                        return NewWindowResponse::Deny;
+                    }
+                    NewWindowResponse::Allow
+                })
+                .build()?;
 
             let handle = app.handle().clone();
             let proc_clone = Arc::clone(&process);
@@ -238,7 +275,9 @@ mod tests {
         assert!(!is_internal_url("http://127.0.0.1:80001/evil"));
         assert!(!is_internal_url("http://127.0.0.1:8000.evil.com/"));
         assert!(!is_internal_url("https://127.0.0.1:8000/app/"));
-        assert!(!is_internal_url("https://www.openstreetmap.org/?mlat=10&mlon=-66"));
+        assert!(!is_internal_url(
+            "https://www.openstreetmap.org/?mlat=10&mlon=-66"
+        ));
         assert!(!is_internal_url("https://example.com"));
     }
 }

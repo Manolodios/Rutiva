@@ -7,6 +7,7 @@ import { DecorIcon } from "@/components/decor-icon";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
 import { visibleNavLinks } from "@/components/app-shared";
 import { CustomSidebarTrigger } from "@/components/custom-sidebar-trigger";
+import { DesktopUpdateHeaderButton } from "@/components/desktop-updater";
 import { NavUser } from "@/components/nav-user";
 import { useAuth } from "@/lib/auth";
 import { useHash } from "@/lib/use-hash";
@@ -53,6 +54,7 @@ export function AppHeader() {
 				<AppBreadcrumbs page={activeItem} />
 			</div>
 			<div className="flex items-center gap-3">
+				<DesktopUpdateHeaderButton />
 				<NavUser />
 				<Button
 					aria-label="Alternar modo oscuro"

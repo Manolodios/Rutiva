@@ -13,6 +13,7 @@ import {
 	UsersIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { DesktopUpdateHeaderButton } from "@/components/desktop-updater";
 import { Logo } from "@/components/logo";
 import { CompanyDetailDialog } from "@/components/platform/company-detail-dialog";
 import {
@@ -385,6 +386,7 @@ function PlatformDashboard({ onExit }: { onExit: () => void }) {
 						</div>
 
 						<div className="flex flex-wrap items-center gap-2">
+							<DesktopUpdateHeaderButton />
 							<Button
 								disabled={state.loading}
 								onClick={state.reload}

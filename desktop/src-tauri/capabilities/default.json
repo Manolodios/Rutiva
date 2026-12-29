@@ -3,6 +3,9 @@
   "identifier": "default",
   "description": "Default capability for Rutiva desktop window",
   "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:8000/*"]
+  },
   "permissions": [
     "core:default",
     "opener:default"

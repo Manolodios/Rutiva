@@ -11,6 +11,7 @@ import {
 	SidebarMenuButton,
 } from "@/components/ui/sidebar";
 import { filterNavGroups } from "@/components/app-shared";
+import { DesktopUpdateSidebarFooter } from "@/components/desktop-updater";
 import { NavGroup } from "@/components/nav-group";
 import { useAuth } from "@/lib/auth";
 import { useHash } from "@/lib/use-hash";
@@ -61,10 +62,11 @@ export function AppSidebar() {
 				))}
 			</SidebarContent>
 			<SidebarFooter className="gap-0 p-0">
-				<div className="px-4 pt-4 pb-2 transition-opacity group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0">
+				<div className="px-4 pt-3 pb-3 transition-opacity group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0">
 					<p className="text-nowrap text-[9px] text-muted-foreground">
 						© {new Date().getFullYear()} Rutiva
 					</p>
+					<DesktopUpdateSidebarFooter />
 				</div>
 			</SidebarFooter>
 		</Sidebar>
