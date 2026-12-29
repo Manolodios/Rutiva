@@ -1432,7 +1432,7 @@ async fn super_admin_platform_control_center() {
     let detail = json_body(&body);
     assert_eq!(detail["company"]["id"], env.company_id.to_string());
     assert!(detail["users"].as_array().unwrap().len() >= 2);
-    assert!(detail["trucks"].as_array().unwrap().len() >= 1);
+    assert!(!detail["trucks"].as_array().unwrap().is_empty());
 
     // 3. Edit company profile (name & max_trucks)
     let (st, _, body) = send(
