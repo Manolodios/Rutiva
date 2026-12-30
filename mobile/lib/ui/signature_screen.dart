@@ -33,11 +33,27 @@ class _SignatureScreenState extends State<SignatureScreen> {
   final ImagePicker _picker = ImagePicker();
 
   bool _busy = false;
+  bool _photoSaved = false;
+  bool _hasStroke = false;
   String? _banner;
   bool _bannerOk = true;
 
   @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onStrokeChanged);
+  }
+
+  void _onStrokeChanged() {
+    final hasStroke = _controller.isNotEmpty;
+    if (hasStroke != _hasStroke && mounted) {
+      setState(() => _hasStroke = hasStroke);
+    }
+  }
+
+  @override
   void dispose() {
+    _controller.removeListener(_onStrokeChanged);
     _controller.dispose();
     super.dispose();
   }
@@ -59,7 +75,11 @@ class _SignatureScreenState extends State<SignatureScreen> {
       return;
     }
     await _attach(
-        kind: 'signature', bytes: bytes, successMessage: 'Firma guardada.');
+      kind: 'signature',
+      bytes: bytes,
+      successMessage: 'Firma guardada.',
+      closeAfter: true,
+    );
   }
 
   Future<void> _takePhoto() async {
@@ -80,7 +100,11 @@ class _SignatureScreenState extends State<SignatureScreen> {
         return;
       }
       await _attach(
-          kind: 'photo', bytes: bytes, successMessage: 'Foto guardada.');
+        kind: 'photo',
+        bytes: bytes,
+        successMessage: 'Foto guardada. Puede pedir la firma o tocar Listo.',
+        closeAfter: false,
+      );
     } catch (e) {
       setState(() {
         _banner =
@@ -94,6 +118,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
     required String kind,
     required Uint8List bytes,
     required String successMessage,
+    required bool closeAfter,
   }) async {
     setState(() {
       _busy = true;
@@ -107,19 +132,22 @@ class _SignatureScreenState extends State<SignatureScreen> {
       );
       if (!mounted) return;
       setState(() {
+        if (kind == 'photo') _photoSaved = true;
         _bannerOk = true;
         _banner = result.queuedOffline
             ? 'Guardado sin conexión. Se subirá automáticamente.'
             : successMessage;
       });
-      // Any successful attach completes the proof capture: stored on the
-      // server, injected into a still-queued scan, or queued offline to be
-      // uploaded by the sync engine.
-      await Future<void>.delayed(
-        Duration(milliseconds: result.queuedOffline ? 1200 : 700),
-      );
-      if (!mounted) return;
-      Navigator.of(context).pop();
+      if (closeAfter) {
+        // Any successful attach completes the proof capture: stored on the
+        // server, injected into a still-queued scan, or queued offline to be
+        // uploaded by the sync engine.
+        await Future<void>.delayed(
+          Duration(milliseconds: result.queuedOffline ? 1200 : 700),
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop();
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -156,9 +184,43 @@ class _SignatureScreenState extends State<SignatureScreen> {
                 border: Border.all(color: Colors.black26),
               ),
               clipBehavior: Clip.antiAlias,
-              child: Signature(
-                controller: _controller,
-                backgroundColor: Colors.white,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  IgnorePointer(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 24,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (!_hasStroke)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                'Firme con el dedo sobre la línea',
+                                style: TextStyle(
+                                  color: Colors.black38,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                          Container(
+                            height: 1,
+                            color: Colors.black26,
+                          ),
+                          const SizedBox(height: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Signature(
+                    controller: _controller,
+                    backgroundColor: Colors.transparent,
+                  ),
+                ],
               ),
             ),
           ),
@@ -179,8 +241,12 @@ class _SignatureScreenState extends State<SignatureScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: _busy ? null : _takePhoto,
-                        icon: const Icon(Icons.photo_camera),
-                        label: const Text('Foto'),
+                        icon: Icon(
+                          _photoSaved
+                              ? Icons.check_circle_outline
+                              : Icons.photo_camera,
+                        ),
+                        label: Text(_photoSaved ? 'Foto lista' : 'Foto'),
                       ),
                     ),
                   ],
@@ -205,7 +271,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
                 ),
                 TextButton(
                   onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                  child: const Text('Omitir'),
+                  child: Text(_photoSaved ? 'Listo' : 'Omitir'),
                 ),
               ],
             ),
