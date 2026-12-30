@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { PlusIcon } from "lucide-react";
+import { DownloadIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
 import { DataCard, PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/views/confirm-dialog";
 import { ActiveBadge, RouteStatusBadge } from "@/components/views/status-badge";
@@ -31,7 +31,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { api, type TruckOut, type UserBrief } from "@/lib/api";
+import {
+	api,
+	downloadFile,
+	type ImportResult,
+	type TruckOut,
+	type UserBrief,
+} from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import { errorMessage } from "@/lib/mutate";
 import { useAsyncData } from "@/lib/use-async";
@@ -41,6 +47,9 @@ const NONE = "__none__";
 export function TrucksView() {
 	const [editing, setEditing] = useState<TruckOut | null>(null);
 	const [editorOpen, setEditorOpen] = useState(false);
+	const [importing, setImporting] = useState(false);
+	const [importErrors, setImportErrors] = useState<string[]>([]);
+	const fileRef = useRef<HTMLInputElement>(null);
 
 	const state = useAsyncData<{ trucks: TruckOut[]; drivers: UserBrief[] }>(async () => {
 		const [trucks, drivers] = await Promise.all([
@@ -54,6 +63,46 @@ export function TrucksView() {
 	const drivers = state.data?.drivers ?? [];
 	const activeCount = trucks.filter((truck) => truck.is_active).length;
 
+	async function importFile(file: File) {
+		setImporting(true);
+		setImportErrors([]);
+		try {
+			const form = new FormData();
+			form.append("file", file);
+			const result = await api<ImportResult>("/api/v1/admin/trucks/import", {
+				method: "POST",
+				form,
+			});
+			const summary = `Importados: ${result.created} nuevos, ${result.updated} actualizados${
+				result.errors.length ? `, ${result.errors.length} con error` : ""
+			}.`;
+			if (result.errors.length) {
+				toast.warning(summary);
+				setImportErrors(result.errors);
+			} else {
+				toast.success(summary);
+			}
+			state.reload();
+		} catch (err) {
+			toast.error(errorMessage(err));
+		} finally {
+			setImporting(false);
+			if (fileRef.current) fileRef.current.value = "";
+		}
+	}
+
+	async function downloadTemplate() {
+		try {
+			const name = await downloadFile(
+				"/api/v1/admin/trucks/template.csv",
+				"rutiva_camiones_plantilla.csv",
+			);
+			toast.success(`Descargado: ${name}`);
+		} catch (err) {
+			toast.error(errorMessage(err));
+		}
+	}
+
 	return (
 		<div className="space-y-4">
 			<PageHeader
@@ -64,6 +113,26 @@ export function TrucksView() {
 				}
 				title="Camiones"
 			>
+				<input
+					accept=".csv,.xlsx,.xlsm"
+					className="hidden"
+					onChange={(event) => {
+						const file = event.target.files?.[0];
+						if (file) void importFile(file);
+					}}
+					ref={fileRef}
+					type="file"
+				/>
+				<Button
+					disabled={importing}
+					onClick={() => fileRef.current?.click()}
+					variant="outline"
+				>
+					<UploadIcon /> {importing ? "Importando…" : "Importar CSV/Excel"}
+				</Button>
+				<Button onClick={() => void downloadTemplate()} variant="outline">
+					<DownloadIcon /> Plantilla CSV
+				</Button>
 				<Button
 					onClick={() => {
 						setEditing(null);
@@ -77,6 +146,32 @@ export function TrucksView() {
 			{state.error ? (
 				<div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive text-sm">
 					{state.error}
+				</div>
+			) : null}
+
+			{importErrors.length > 0 ? (
+				<div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">
+					<div className="flex items-start justify-between gap-2">
+						<p className="font-medium text-amber-700 dark:text-amber-400">
+							Algunas filas no se pudieron importar ({importErrors.length}):
+						</p>
+						<Button
+							aria-label="Cerrar avisos"
+							onClick={() => setImportErrors([])}
+							size="icon-sm"
+							variant="ghost"
+						>
+							<XIcon />
+						</Button>
+					</div>
+					<ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted-foreground text-xs">
+						{importErrors.slice(0, 10).map((msg, i) => (
+							<li key={`t-imp-err-${i}`}>{msg}</li>
+						))}
+						{importErrors.length > 10 ? (
+							<li>…y {importErrors.length - 10} error(es) más.</li>
+						) : null}
+					</ul>
 				</div>
 			) : null}
 

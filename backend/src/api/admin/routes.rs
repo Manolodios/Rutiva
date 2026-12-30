@@ -5,7 +5,8 @@ use std::collections::{HashMap, HashSet};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Multipart, State},
-    http::StatusCode,
+    http::{HeaderValue, StatusCode, header},
+    response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
 use chrono::{DateTime, NaiveDate, Utc};
@@ -23,10 +24,12 @@ use crate::schemas::admin::{
     BulkAssignRequest, ImportResult, ProductBrief, RouteCounts, RouteCreate, RouteDetailItem,
     RouteFullOut, RouteOut, TruckBrief, UserBrief,
 };
+use crate::services::imports::{self, ImportErr};
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_routes).post(create_route))
+        .route("/manifest-template.csv", get(download_manifest_template))
         .route("/{route_id}", get(get_route).delete(delete_route))
         .route("/{route_id}/details", post(bulk_assign))
         .route("/{route_id}/details/{detail_id}", delete(remove_detail))
@@ -598,6 +601,19 @@ async fn remove_detail(
     Ok(Json(Message::ok("Ítem eliminado del manifiesto.")))
 }
 
+async fn download_manifest_template(_staff: ActiveStaffUser) -> Response {
+    let mut resp = (StatusCode::OK, imports::MANIFEST_CSV_TEMPLATE).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    resp.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=\"rutiva_manifiesto_plantilla.csv\""),
+    );
+    resp
+}
+
 async fn import_manifest(
     State(state): State<AppState>,
     ActiveStaffUser { user, .. }: ActiveStaffUser,
@@ -612,6 +628,7 @@ async fn import_manifest(
         ));
     }
 
+    let mut filename = "manifest.csv".to_string();
     let mut content: Option<Vec<u8>> = None;
     while let Some(field) = multipart
         .next_field()
@@ -619,6 +636,9 @@ async fn import_manifest(
         .map_err(|_| AppError::validation("file", "Error leyendo archivo"))?
     {
         if field.name() == Some("file") {
+            if let Some(fname) = field.file_name() {
+                filename = fname.to_string();
+            }
             content = Some(
                 field
                     .bytes()
@@ -629,73 +649,28 @@ async fn import_manifest(
         }
     }
     let raw = content.ok_or_else(|| AppError::validation("file", "Campo file requerido"))?;
-    let stripped = raw.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&raw);
-    let text = match std::str::from_utf8(stripped) {
-        Ok(s) => s.to_string(),
-        Err(_) => stripped.iter().map(|&b| b as char).collect(),
-    };
-
-    let mut rdr = csv::ReaderBuilder::new()
-        .flexible(true)
-        .from_reader(text.as_bytes());
-    let headers: Vec<String> = rdr
-        .headers()
-        .map_err(|_| AppError::unprocessable("CSV sin encabezados.", "IMPORT_PARSE_ERROR"))?
-        .iter()
-        .map(|h| h.trim().to_lowercase())
-        .collect();
-    if headers.is_empty() || headers.iter().all(|h| h.is_empty()) {
-        return Err(AppError::unprocessable(
-            "CSV sin encabezados.",
-            "IMPORT_PARSE_ERROR",
-        ));
-    }
-    let hset: HashSet<&str> = headers.iter().map(|s| s.as_str()).collect();
-    if !hset.contains("barcode_qr") || !hset.contains("quantity") {
-        return Err(AppError::unprocessable(
-            "Encabezados requeridos: barcode_qr, quantity.",
-            "IMPORT_PARSE_ERROR",
+    if raw.len() > 8 * 1024 * 1024 {
+        return Err(AppError::payload_too_large(
+            "Archivo mayor a 8 MB.",
+            "FILE_TOO_LARGE",
         ));
     }
 
-    let mut parsed: Vec<(String, i32)> = Vec::new();
-    let mut errors: Vec<String> = Vec::new();
+    let parsed = imports::parse_manifest_file(&filename, &raw).map_err(|e| match e {
+        ImportErr::Parse(m) => AppError::unprocessable(m, "IMPORT_PARSE_ERROR"),
+        ImportErr::Row(m) => AppError::unprocessable(m, "IMPORT_ROW_ERROR"),
+    })?;
 
-    for (idx, rec) in rdr.records().enumerate() {
-        let Ok(record) = rec else {
-            errors.push(format!("Fila {}: error de lectura.", idx + 2));
-            continue;
-        };
-        let mut map = HashMap::new();
-        for (i, h) in headers.iter().enumerate() {
-            if !h.is_empty() {
-                map.insert(h.as_str(), record.get(i).unwrap_or("").trim());
-            }
-        }
-        let barcode = map.get("barcode_qr").copied().unwrap_or("");
-        if barcode.is_empty() {
-            continue;
-        }
-        let qty_str = map.get("quantity").copied().unwrap_or("0");
-        let qty = qty_str
-            .parse::<f64>()
-            .ok()
-            .filter(|v| v.is_finite() && (1.0..=100_000.0).contains(v))
-            .map(|v| v as i32)
-            .unwrap_or(0);
-        if qty <= 0 {
-            errors.push(format!("Fila {}: quantity inválido.", idx + 2));
-            continue;
-        }
-        parsed.push((barcode.to_string(), qty));
+    if parsed.rows.is_empty() {
+        let msg = parsed
+            .errors
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "No hay filas válidas.".to_string());
+        return Err(AppError::unprocessable(msg, "IMPORT_EMPTY"));
     }
 
-    if parsed.is_empty() {
-        return Err(AppError::unprocessable(
-            "No hay filas válidas.",
-            "IMPORT_EMPTY",
-        ));
-    }
+    let mut errors = parsed.errors;
 
     let mut tx = state.db.begin().await?;
     let prod_rows = tx
@@ -724,16 +699,19 @@ async fn import_manifest(
     let mut updated = 0usize;
     let now = utcnow();
 
-    for (barcode, qty) in &parsed {
-        let Some(&pid) = products.get(barcode) else {
-            errors.push(format!("Código no encontrado en catálogo: {barcode}"));
+    for row in &parsed.rows {
+        let Some(&pid) = products.get(&row.barcode_qr) else {
+            errors.push(format!(
+                "Fila {}: código no encontrado en catálogo: {}",
+                row.row_number, row.barcode_qr
+            ));
             continue;
         };
         if let Some(&did) = existing.get(&pid) {
             tx.execute(
                 "UPDATE route_details SET assigned_quantity = $1, updated_at = $2 WHERE id = $3",
                 &[
-                    DbParam::I32(*qty),
+                    DbParam::I32(row.quantity),
                     DbParam::DateTime(now),
                     DbParam::Uuid(did),
                 ],
@@ -752,7 +730,7 @@ async fn import_manifest(
                     DbParam::Uuid(user.company_id),
                     DbParam::Uuid(route_id),
                     DbParam::Uuid(pid),
-                    DbParam::I32(*qty),
+                    DbParam::I32(row.quantity),
                     DbParam::Bool(false),
                     DbParam::OptText(None),
                     DbParam::DateTime(now),
@@ -768,7 +746,7 @@ async fn import_manifest(
 
     errors.truncate(50);
     Ok(Json(ImportResult {
-        total_rows: parsed.len(),
+        total_rows: parsed.rows.len(),
         created,
         updated,
         errors,

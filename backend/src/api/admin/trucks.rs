@@ -4,9 +4,10 @@ use std::collections::HashMap;
 
 use axum::{
     Json, Router,
-    extract::State,
-    http::StatusCode,
-    routing::get,
+    extract::{DefaultBodyLimit, Multipart, State},
+    http::{HeaderValue, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
 };
 use uuid::Uuid;
 
@@ -17,11 +18,19 @@ use crate::db::{DbParam, DbPool};
 use crate::error::{AppError, JsonBody, PathParam};
 use crate::models::{Role, RouteStatus};
 use crate::schemas::Message;
-use crate::schemas::admin::{PatchField, TruckCreate, TruckOut, TruckUpdate, UserBrief};
+use crate::schemas::admin::{
+    ImportResult, PatchField, TruckCreate, TruckOut, TruckUpdate, UserBrief,
+};
+use crate::services::imports::{self, ImportErr};
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_trucks).post(create_truck))
+        .route("/template.csv", get(download_template))
+        .route(
+            "/import",
+            post(import_trucks).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
         .route("/{truck_id}", axum::routing::patch(update_truck).delete(deactivate_truck))
 }
 
@@ -346,4 +355,175 @@ async fn deactivate_truck(
         .await?;
 
     Ok(Json(Message::ok(format!("Camión {plate} desactivado."))))
+}
+
+async fn download_template(_staff: ActiveStaffUser) -> Response {
+    let mut resp = (StatusCode::OK, imports::TRUCKS_CSV_TEMPLATE).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    resp.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=\"rutiva_camiones_plantilla.csv\""),
+    );
+    resp
+}
+
+async fn import_trucks(
+    State(state): State<AppState>,
+    ActiveStaffUser { user, .. }: ActiveStaffUser,
+    mut multipart: Multipart,
+) -> Result<Json<ImportResult>, AppError> {
+    let mut filename = "trucks.csv".to_string();
+    let mut content: Option<Vec<u8>> = None;
+
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|_| AppError::validation("file", "Error leyendo archivo"))?
+    {
+        if field.name() == Some("file") {
+            if let Some(fname) = field.file_name() {
+                filename = fname.to_string();
+            }
+            content = Some(
+                field
+                    .bytes()
+                    .await
+                    .map_err(|_| AppError::validation("file", "No se pudo leer el archivo"))?
+                    .to_vec(),
+            );
+        }
+    }
+
+    let bytes = content.ok_or_else(|| AppError::validation("file", "Campo file requerido"))?;
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(AppError::payload_too_large(
+            "Archivo mayor a 8 MB.",
+            "FILE_TOO_LARGE",
+        ));
+    }
+
+    let parsed = imports::parse_trucks_file(&filename, &bytes).map_err(|e| match e {
+        ImportErr::Parse(m) => AppError::unprocessable(m, "IMPORT_PARSE_ERROR"),
+        ImportErr::Row(m) => AppError::unprocessable(m, "IMPORT_ROW_ERROR"),
+    })?;
+
+    let total_rows = parsed.rows.len() + parsed.errors.len();
+    if parsed.rows.is_empty() {
+        let msg = parsed
+            .errors
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "El archivo no contiene filas válidas.".to_string());
+        return Err(AppError::unprocessable(msg, "IMPORT_EMPTY"));
+    }
+
+    let mut tx = state.db.begin().await?;
+    let driver_rows = tx
+        .fetch_all(
+            "SELECT id, user_cedula FROM users
+             WHERE company_id = $1 AND role = 'DRIVER' AND is_active = $2",
+            &[DbParam::Uuid(user.company_id), DbParam::Bool(true)],
+        )
+        .await?;
+    let drivers: HashMap<String, Uuid> = driver_rows
+        .into_iter()
+        .map(|r| (r.get_str("user_cedula"), r.get_uuid("id")))
+        .collect();
+
+    let truck_rows = tx
+        .fetch_all(
+            "SELECT id, license_plate, model, assigned_driver_id
+             FROM trucks WHERE company_id = $1",
+            &[DbParam::Uuid(user.company_id)],
+        )
+        .await?;
+    let mut existing: HashMap<String, (Uuid, Option<String>, Option<Uuid>)> = truck_rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.get_str("license_plate"),
+                (
+                    r.get_uuid("id"),
+                    r.get_opt_str("model"),
+                    r.get_opt_uuid("assigned_driver_id"),
+                ),
+            )
+        })
+        .collect();
+
+    let mut errors = parsed.errors;
+    let mut created = 0usize;
+    let mut updated = 0usize;
+    let now = utcnow();
+
+    for row in &parsed.rows {
+        let resolved_driver = match &row.driver_cedula {
+            Some(ced) => match drivers.get(ced) {
+                Some(&did) => Some(did),
+                None => {
+                    errors.push(format!(
+                        "Fila {}: conductor con cédula {} no encontrado o inactivo.",
+                        row.row_number, ced
+                    ));
+                    continue;
+                }
+            },
+            None => None,
+        };
+
+        if let Some((tid, cur_model, cur_driver)) = existing.get(&row.license_plate).cloned() {
+            let next_model = row.model.clone().or(cur_model);
+            let next_driver = resolved_driver.or(cur_driver);
+            tx.execute(
+                "UPDATE trucks
+                 SET model = $1, assigned_driver_id = $2, is_active = $3, updated_at = $4
+                 WHERE id = $5",
+                &[
+                    DbParam::OptText(next_model.clone()),
+                    DbParam::OptUuid(next_driver),
+                    DbParam::Bool(true),
+                    DbParam::DateTime(now),
+                    DbParam::Uuid(tid),
+                ],
+            )
+            .await?;
+            existing.insert(row.license_plate.clone(), (tid, next_model, next_driver));
+            updated += 1;
+        } else {
+            let tid = Uuid::new_v4();
+            tx.execute(
+                "INSERT INTO trucks (
+                    id, company_id, license_plate, model, assigned_driver_id,
+                    is_active, created_at, updated_at
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+                &[
+                    DbParam::Uuid(tid),
+                    DbParam::Uuid(user.company_id),
+                    DbParam::Text(row.license_plate.clone()),
+                    DbParam::OptText(row.model.clone()),
+                    DbParam::OptUuid(resolved_driver),
+                    DbParam::Bool(true),
+                    DbParam::DateTime(now),
+                    DbParam::DateTime(now),
+                ],
+            )
+            .await?;
+            existing.insert(
+                row.license_plate.clone(),
+                (tid, row.model.clone(), resolved_driver),
+            );
+            created += 1;
+        }
+    }
+    tx.commit().await?;
+
+    Ok(Json(ImportResult {
+        total_rows,
+        created,
+        updated,
+        errors,
+    }))
 }

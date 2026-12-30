@@ -1660,4 +1660,186 @@ async fn super_admin_platform_control_center() {
     assert_eq!(st, StatusCode::OK);
 }
 
+#[tokio::test]
+async fn bulk_imports_users_trucks_and_excel_manifest() {
+    let env = setup_tenant(Settings::default()).await;
+    let admin_token =
+        create_access_token(&env.state.settings, env.admin_id, env.company_id, "ADMIN").unwrap();
+    let a_auth = format!("Bearer {admin_token}");
+    let boundary = "----RutivaImportBoundary";
+
+    // 1. Download CSV templates for users, trucks, and manifest
+    for (path, expected_header) in [
+        ("/api/v1/admin/users/template.csv", "user_cedula,full_name,role,pin"),
+        ("/api/v1/admin/trucks/template.csv", "license_plate,model,driver_cedula"),
+        ("/api/v1/admin/routes/manifest-template.csv", "barcode_qr,quantity"),
+    ] {
+        let (st, headers, body) =
+            send(&env.app, Method::GET, path, &[("authorization", &a_auth)], None).await;
+        assert_eq!(st, StatusCode::OK, "template {path}");
+        assert!(
+            headers
+                .get("content-type")
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("text/csv")
+        );
+        let text = String::from_utf8(body).unwrap();
+        assert!(text.starts_with(expected_header), "template {path}: {text}");
+    }
+
+    // 2. Import users via CSV (Spanish aliases + semicolon delimiter + one invalid PIN row)
+    let users_csv = "\
+cedula;nombre;rol;pin\n\
+20000001;Luis Perez;CONDUCTOR;4321\n\
+20000002;Ana Gomez;BODEGA;8765\n\
+20000003;Pedro Malo;DRIVER;12\n";
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/admin/users/import")
+        .header("authorization", a_auth.as_str())
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(Body::from(multipart_body(
+            boundary,
+            &[],
+            ("file", "usuarios.csv", "text/csv", users_csv.as_bytes()),
+        )))
+        .unwrap();
+    let resp = env.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let u_res = json_body(&resp.into_body().collect().await.unwrap().to_bytes());
+    assert_eq!(u_res["total_rows"], 3);
+    assert_eq!(u_res["created"], 2);
+    assert_eq!(u_res["updated"], 0);
+    assert_eq!(u_res["errors"].as_array().unwrap().len(), 1);
+
+    // Re-import existing user without PIN updates name/role without error
+    let users_update_csv = "user_cedula,full_name,role,pin\n20000001,Luis Perez Actualizado,DRIVER,\n";
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/admin/users/import")
+        .header("authorization", a_auth.as_str())
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(Body::from(multipart_body(
+            boundary,
+            &[],
+            ("file", "usuarios_upd.csv", "text/csv", users_update_csv.as_bytes()),
+        )))
+        .unwrap();
+    let resp = env.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let u_upd = json_body(&resp.into_body().collect().await.unwrap().to_bytes());
+    assert_eq!(u_upd["created"], 0);
+    assert_eq!(u_upd["updated"], 1);
+    assert!(u_upd["errors"].as_array().unwrap().is_empty());
+
+    // 3. Import trucks via CSV linking imported driver cedula + one invalid driver
+    let trucks_csv = "\
+placa,modelo,driver_cedula\n\
+ab123cd,Chevrolet NHR,20000001\n\
+xy987zw,Isuzu NPR,\n\
+bad0001,Ford Cargo,99999999\n";
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/admin/trucks/import")
+        .header("authorization", a_auth.as_str())
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(Body::from(multipart_body(
+            boundary,
+            &[],
+            ("file", "camiones.csv", "text/csv", trucks_csv.as_bytes()),
+        )))
+        .unwrap();
+    let resp = env.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let t_res = json_body(&resp.into_body().collect().await.unwrap().to_bytes());
+    assert_eq!(t_res["total_rows"], 3);
+    assert_eq!(t_res["created"], 2);
+    assert_eq!(t_res["updated"], 0);
+    assert_eq!(t_res["errors"].as_array().unwrap().len(), 1);
+
+    // Verify truck AB123CD is linked to Luis Perez
+    let (st, _, body) = send(
+        &env.app,
+        Method::GET,
+        "/api/v1/admin/trucks",
+        &[("authorization", &a_auth)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let trucks_list = json_body(&body);
+    let truck = trucks_list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["license_plate"] == "AB123CD")
+        .unwrap();
+    assert_eq!(truck["assigned_driver"]["user_cedula"], "20000001");
+    let truck_id = truck["id"].as_str().unwrap().to_string();
+
+    // 4. Create a PENDING route for the new truck and import manifest from a real .xlsx workbook
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        "/api/v1/admin/routes",
+        &[("authorization", &a_auth)],
+        Some(json!({
+            "truck_id": truck_id,
+            "route_date": "2026-12-30",
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let route_id = json_body(&body)["id"].as_str().unwrap().to_string();
+
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.write_string(0, 0, "codigo").unwrap();
+    ws.write_string(0, 1, "cantidad").unwrap();
+    ws.write_string(1, 0, "QR-A").unwrap();
+    ws.write_number(1, 1, 5.0).unwrap();
+    ws.write_string(2, 0, "QR-C").unwrap();
+    ws.write_number(2, 1, 3.0).unwrap();
+    let xlsx_bytes = wb.save_to_buffer().unwrap();
+
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri(format!("/api/v1/admin/routes/{route_id}/details/import"))
+        .header("authorization", a_auth.as_str())
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(Body::from(multipart_body(
+            boundary,
+            &[],
+            (
+                "file",
+                "manifiesto.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                &xlsx_bytes,
+            ),
+        )))
+        .unwrap();
+    let resp = env.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let m_res = json_body(&resp.into_body().collect().await.unwrap().to_bytes());
+    assert_eq!(m_res["total_rows"], 2);
+    assert_eq!(m_res["created"], 2);
+    assert_eq!(m_res["updated"], 0);
+    assert!(m_res["errors"].as_array().unwrap().is_empty());
+}
+
+
 

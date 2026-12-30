@@ -1,9 +1,12 @@
 //! Admin user management (/api/v1/admin/users/*).
 
+use std::collections::HashMap;
+
 use axum::{
     Json, Router,
-    extract::State,
-    http::StatusCode,
+    extract::{DefaultBodyLimit, Multipart, State},
+    http::{HeaderValue, StatusCode, header},
+    response::{IntoResponse, Response},
     routing::{get, patch, post},
 };
 use uuid::Uuid;
@@ -16,12 +19,20 @@ use crate::db::DbParam;
 use crate::error::{AppError, JsonBody, PathParam};
 use crate::models::{Role, User};
 use crate::schemas::Message;
-use crate::schemas::admin::{PinResetRequest, UserBrief, UserCreate, UserOut, UserUpdate};
+use crate::schemas::admin::{
+    ImportResult, PinResetRequest, UserBrief, UserCreate, UserOut, UserUpdate,
+};
+use crate::services::imports::{self, ImportErr};
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_users).post(create_user))
         .route("/drivers", get(list_drivers))
+        .route("/template.csv", get(download_template))
+        .route(
+            "/import",
+            post(import_users).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
         .route("/{user_id}", patch(update_user))
         .route("/{user_id}/reset-pin", post(reset_pin))
 }
@@ -245,4 +256,192 @@ async fn reset_pin(
         "PIN restablecido para {}.",
         target.full_name
     ))))
+}
+
+async fn download_template(_admin: ActiveAdminUser) -> Response {
+    let mut resp = (StatusCode::OK, imports::USERS_CSV_TEMPLATE).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    resp.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=\"rutiva_usuarios_plantilla.csv\""),
+    );
+    resp
+}
+
+async fn import_users(
+    State(state): State<AppState>,
+    ActiveAdminUser { user, .. }: ActiveAdminUser,
+    mut multipart: Multipart,
+) -> Result<Json<ImportResult>, AppError> {
+    let mut filename = "users.csv".to_string();
+    let mut content: Option<Vec<u8>> = None;
+
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|_| AppError::validation("file", "Error leyendo archivo"))?
+    {
+        if field.name() == Some("file") {
+            if let Some(fname) = field.file_name() {
+                filename = fname.to_string();
+            }
+            content = Some(
+                field
+                    .bytes()
+                    .await
+                    .map_err(|_| AppError::validation("file", "No se pudo leer el archivo"))?
+                    .to_vec(),
+            );
+        }
+    }
+
+    let bytes = content.ok_or_else(|| AppError::validation("file", "Campo file requerido"))?;
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(AppError::payload_too_large(
+            "Archivo mayor a 8 MB.",
+            "FILE_TOO_LARGE",
+        ));
+    }
+
+    let parsed = imports::parse_users_file(&filename, &bytes).map_err(|e| match e {
+        ImportErr::Parse(m) => AppError::unprocessable(m, "IMPORT_PARSE_ERROR"),
+        ImportErr::Row(m) => AppError::unprocessable(m, "IMPORT_ROW_ERROR"),
+    })?;
+
+    let total_rows = parsed.rows.len() + parsed.errors.len();
+    if parsed.rows.is_empty() {
+        let msg = parsed
+            .errors
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "El archivo no contiene filas válidas.".to_string());
+        return Err(AppError::unprocessable(msg, "IMPORT_EMPTY"));
+    }
+
+    // Pre-hash provided PINs outside the DB transaction to avoid holding write locks.
+    let mut hashed_pins: Vec<Option<String>> = Vec::with_capacity(parsed.rows.len());
+    for row in &parsed.rows {
+        if let Some(pin) = &row.pin {
+            let h = hash_pin_async(pin.clone())
+                .await
+                .map_err(|_| AppError::internal("Error encriptando PIN."))?;
+            hashed_pins.push(Some(h));
+        } else {
+            hashed_pins.push(None);
+        }
+    }
+
+    let mut tx = state.db.begin().await?;
+    let mut known: HashMap<String, (Uuid, Uuid)> = HashMap::new();
+    let mut errors = parsed.errors;
+    let mut created = 0usize;
+    let mut updated = 0usize;
+    let now = utcnow();
+
+    for (row, pin_hash) in parsed.rows.iter().zip(hashed_pins.into_iter()) {
+        let existing = if let Some(&pair) = known.get(&row.user_cedula) {
+            Some(pair)
+        } else {
+            let db_row = tx
+                .fetch_optional(
+                    "SELECT id, company_id FROM users WHERE user_cedula = $1",
+                    &[DbParam::Text(row.user_cedula.clone())],
+                )
+                .await?;
+            db_row.map(|r| {
+                let pair = (r.get_uuid("id"), r.get_uuid("company_id"));
+                known.insert(row.user_cedula.clone(), pair);
+                pair
+            })
+        };
+
+        if let Some((uid, cid)) = existing {
+            if cid != user.company_id {
+                errors.push(format!(
+                    "Fila {}: la cédula {} ya está registrada en otra empresa.",
+                    row.row_number, row.user_cedula
+                ));
+                continue;
+            }
+            if uid == user.id && row.role != user.role {
+                errors.push(format!(
+                    "Fila {}: no puede cambiar su propio rol.",
+                    row.row_number
+                ));
+                continue;
+            }
+            if let Some(ph) = pin_hash {
+                tx.execute(
+                    "UPDATE users
+                     SET full_name = $1, role = $2, pin_hash = $3, is_active = $4, updated_at = $5
+                     WHERE id = $6",
+                    &[
+                        DbParam::Text(row.full_name.clone()),
+                        DbParam::Text(row.role.as_str().to_string()),
+                        DbParam::Text(ph),
+                        DbParam::Bool(true),
+                        DbParam::DateTime(now),
+                        DbParam::Uuid(uid),
+                    ],
+                )
+                .await?;
+            } else {
+                tx.execute(
+                    "UPDATE users
+                     SET full_name = $1, role = $2, is_active = $3, updated_at = $4
+                     WHERE id = $5",
+                    &[
+                        DbParam::Text(row.full_name.clone()),
+                        DbParam::Text(row.role.as_str().to_string()),
+                        DbParam::Bool(true),
+                        DbParam::DateTime(now),
+                        DbParam::Uuid(uid),
+                    ],
+                )
+                .await?;
+            }
+            updated += 1;
+        } else {
+            let Some(ph) = pin_hash else {
+                errors.push(format!(
+                    "Fila {}: pin de 4 dígitos requerido para crear el usuario {}.",
+                    row.row_number, row.user_cedula
+                ));
+                continue;
+            };
+            let uid = Uuid::new_v4();
+            tx.execute(
+                "INSERT INTO users (
+                    id, company_id, user_cedula, pin_hash, full_name, role,
+                    is_active, last_login_at, created_at, updated_at
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                &[
+                    DbParam::Uuid(uid),
+                    DbParam::Uuid(user.company_id),
+                    DbParam::Text(row.user_cedula.clone()),
+                    DbParam::Text(ph),
+                    DbParam::Text(row.full_name.clone()),
+                    DbParam::Text(row.role.as_str().to_string()),
+                    DbParam::Bool(true),
+                    DbParam::OptDateTime(None),
+                    DbParam::DateTime(now),
+                    DbParam::DateTime(now),
+                ],
+            )
+            .await?;
+            known.insert(row.user_cedula.clone(), (uid, user.company_id));
+            created += 1;
+        }
+    }
+    tx.commit().await?;
+
+    Ok(Json(ImportResult {
+        total_rows,
+        created,
+        updated,
+        errors,
+    }))
 }

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { PlusIcon, PaperclipIcon, RocketIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import {
+	DownloadIcon,
+	PaperclipIcon,
+	PlusIcon,
+	RocketIcon,
+	Trash2Icon,
+	UploadIcon,
+} from "lucide-react";
 import { DataCard, PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/views/confirm-dialog";
 import { DetailStatusBadge, RouteStatusBadge } from "@/components/views/status-badge";
@@ -36,6 +43,7 @@ import {
 } from "@/components/ui/table";
 import {
 	api,
+	downloadFile,
 	type ImportResult,
 	type ProductOut,
 	type RouteDetailItem,
@@ -510,6 +518,18 @@ function ManifestDialog({
 		}
 	}
 
+	async function downloadManifestTemplate() {
+		try {
+			const name = await downloadFile(
+				"/api/v1/admin/routes/manifest-template.csv",
+				"rutiva_manifiesto_plantilla.csv",
+			);
+			toast.success(`Descargado: ${name}`);
+		} catch (err) {
+			toast.error(errorMessage(err));
+		}
+	}
+
 	async function dispatch() {
 		if (!routeId) return;
 		await api(`/api/v1/admin/routes/${routeId}/dispatch`, { method: "POST" });
@@ -549,7 +569,7 @@ function ManifestDialog({
 							{pending ? (
 								<div className="flex flex-wrap items-center gap-2">
 									<input
-										accept=".csv"
+										accept=".csv,.xlsx,.xlsm"
 										className="hidden"
 										onChange={(event) => {
 											const file = event.target.files?.[0];
@@ -563,7 +583,14 @@ function ManifestDialog({
 										onClick={() => fileRef.current?.click()}
 										variant="outline"
 									>
-										<UploadIcon /> {importing ? "Importando…" : "Importar CSV"}
+										<UploadIcon />{" "}
+										{importing ? "Importando…" : "Importar CSV/Excel"}
+									</Button>
+									<Button
+										onClick={() => void downloadManifestTemplate()}
+										variant="outline"
+									>
+										<DownloadIcon /> Plantilla CSV
 									</Button>
 									<ConfirmDialog
 										confirmText="Despachar"
@@ -617,7 +644,8 @@ function ManifestDialog({
 									</Button>
 								</div>
 								<p className="px-3 pb-3 text-muted-foreground text-xs">
-									CSV de importación: columnas <code>barcode_qr, quantity</code>.
+									Importación CSV o Excel (.xlsx): columnas{" "}
+									<code>barcode_qr, quantity</code>.
 								</p>
 							</DataCard>
 						) : null}
