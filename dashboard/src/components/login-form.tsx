@@ -114,17 +114,25 @@ export function LoginForm() {
 				<div className="rounded-lg border border-dashed px-4 py-3 text-center text-xs">
 					<p className="font-medium text-foreground">¿Todavía no tiene cuenta?</p>
 					<p className="mt-1 text-muted-foreground">
-						Cada empresa entra con su propia licencia. Escríbame y le activo{" "}
-						<b className="text-foreground">30 días de prueba</b>.
+						Llene la planilla para pedir{" "}
+						<b className="text-foreground">30 días de prueba</b> o reportar su pago.
 					</p>
-					<a
-						className="mt-2 inline-block font-medium text-primary underline-offset-4 hover:underline"
-						href={WHATSAPP_URL}
-						rel="noreferrer"
-						target="_blank"
-					>
-						Pedir prueba por WhatsApp
-					</a>
+					<div className="mt-2.5 flex flex-col items-center gap-1.5">
+						<a
+							className="inline-flex w-full items-center justify-center rounded-md bg-primary/10 px-3 py-1.5 font-medium text-primary transition-colors hover:bg-primary/15"
+							href="#/registro"
+						>
+							Registrar mi empresa
+						</a>
+						<a
+							className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+							href={WHATSAPP_URL}
+							rel="noreferrer"
+							target="_blank"
+						>
+							¿Dudas? Escribir por WhatsApp
+						</a>
+					</div>
 				</div>
 			</div>
 		</div>

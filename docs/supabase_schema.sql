@@ -244,3 +244,36 @@ CREATE TABLE pod_files (
 	FOREIGN KEY(company_id) REFERENCES companies (id) ON DELETE CASCADE
 );
 CREATE INDEX ix_pod_files_company_id ON pod_files (company_id);
+
+-- ---------------------------------------------------------------------------
+-- Solicitudes de alta self-service (planilla pública -> aprobación en 1 clic).
+CREATE TABLE IF NOT EXISTS registration_requests (
+	id UUID NOT NULL,
+	company_name VARCHAR(200) NOT NULL,
+	tax_id VARCHAR(50) NOT NULL,
+	contact_name VARCHAR(200) NOT NULL,
+	contact_email VARCHAR(200) NOT NULL,
+	contact_phone VARCHAR(50) NOT NULL,
+	admin_cedula VARCHAR(32) NOT NULL,
+	admin_pin_hash VARCHAR(128) NOT NULL,
+	max_trucks INTEGER NOT NULL,
+	plan_type VARCHAR(32) NOT NULL,
+	payment_method VARCHAR(32),
+	payment_reference VARCHAR(120),
+	payment_amount_usd DOUBLE PRECISION NOT NULL,
+	notes TEXT,
+	accepted_terms_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	accepted_ip VARCHAR(64),
+	status VARCHAR(32) NOT NULL,
+	review_notes TEXT,
+	reviewed_at TIMESTAMP WITH TIME ZONE,
+	created_company_id UUID,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	PRIMARY KEY (id),
+	FOREIGN KEY(created_company_id) REFERENCES companies (id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS ix_registration_requests_status ON registration_requests (status);
+CREATE INDEX IF NOT EXISTS ix_registration_requests_tax_id ON registration_requests (tax_id);
+CREATE INDEX IF NOT EXISTS ix_registration_requests_admin_cedula ON registration_requests (admin_cedula);
+

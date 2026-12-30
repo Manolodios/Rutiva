@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { DesktopUpdaterProvider } from "@/components/desktop-updater";
 import { LoginForm } from "@/components/login-form";
 import { PlatformApp } from "@/components/platform/platform-app";
+import { RegisterForm } from "@/components/register-form";
 import { RsDashboard } from "@/components/rs-dashboard";
 import { LicenseView } from "@/components/views/license-view";
 import { LicenseBlockedNotice } from "@/components/license-blocked-notice";
@@ -43,6 +44,8 @@ const ROUTES: Record<string, Route> = {
 
 /** Hash of the SaaS-operator panel, which uses its own key (not a company login). */
 const PLATFORM_HASH = "#/plataforma";
+/** Hash of the public self-service company registration planilla. */
+const REGISTER_HASH = "#/registro";
 
 /** Drivers get their own workspace: their day, their route and their history. */
 const DRIVER_ROUTES: Record<string, Route> = {
@@ -54,8 +57,10 @@ const DRIVER_ROUTES: Record<string, Route> = {
 function App() {
 	const { logged, user } = useAuth();
 	const hash = useHash();
+	const hashPath = hash.split("?")[0];
 	// The SaaS-operator panel is not part of the driver's workspace or demo mode.
-	const platformMode = hash === PLATFORM_HASH && user?.role !== "DRIVER" && !isDemoMode();
+	const platformMode = hashPath === PLATFORM_HASH && user?.role !== "DRIVER" && !isDemoMode();
+	const registerMode = hashPath === REGISTER_HASH && !logged && !isDemoMode();
 
 	return (
 		<>
@@ -63,6 +68,8 @@ function App() {
 				<DesktopUpdaterProvider>
 					{platformMode ? (
 						<PlatformApp />
+					) : registerMode ? (
+						<RegisterForm />
 					) : logged ? (
 						<AppShell>
 							{user?.role === "DRIVER" ? <DriverRouter /> : <Router />}

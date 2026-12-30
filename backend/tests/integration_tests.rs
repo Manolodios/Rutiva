@@ -1841,5 +1841,152 @@ bad0001,Ford Cargo,99999999\n";
     assert!(m_res["errors"].as_array().unwrap().is_empty());
 }
 
+#[tokio::test]
+async fn self_service_registration_and_approval_flow() {
+    let env = setup_tenant(Settings::default()).await;
+    let pkey = env.state.settings.platform_api_key.as_str();
+
+    // 1. Public PAID registration (10 trucks -> $120/month)
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        "/api/v1/public/register",
+        &[],
+        Some(json!({
+            "company_name": "Distribuidora Los Andes C.A.",
+            "tax_id": "J-40123456-7",
+            "contact_name": "María Gómez",
+            "contact_email": "maria@losandes.ve",
+            "contact_phone": "0412-5551234",
+            "admin_cedula": "20456789",
+            "admin_pin": "4321",
+            "max_trucks": 10,
+            "plan_type": "PAID",
+            "payment_method": "PAGO_MOVIL",
+            "payment_reference": "00998877",
+            "notes": "Pago desde Banesco",
+            "accepted_terms": true
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let sub = json_body(&body);
+    let req_id = sub["id"].as_str().unwrap().to_string();
+    assert_eq!(sub["status"], "PENDING");
+    assert_eq!(sub["payment_amount_usd"], 120.0);
+
+    // 2. Duplicate pending RIF rejected with 409
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        "/api/v1/public/register",
+        &[],
+        Some(json!({
+            "company_name": "Otra Empresa",
+            "tax_id": "j-40123456-7",
+            "contact_name": "Pedro",
+            "contact_email": "pedro@otra.ve",
+            "contact_phone": "0414-1112233",
+            "admin_cedula": "20999999",
+            "admin_pin": "1234",
+            "max_trucks": 2,
+            "plan_type": "TRIAL",
+            "accepted_terms": true
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    assert_eq!(json_body(&body)["code"], "PENDING_TAX_ID_EXISTS");
+
+    // 3. Platform operator lists pending registrations
+    let (st, _, body) = send(
+        &env.app,
+        Method::GET,
+        "/api/v1/platform/registrations?status=PENDING",
+        &[("X-Platform-Key", pkey)],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let list = json_body(&body);
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["id"], req_id);
+    assert_eq!(list[0]["payment_reference"], "00998877");
+
+    // 4. Platform operator approves in 1 click -> company + admin user created
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        &format!("/api/v1/platform/registrations/{req_id}/approve"),
+        &[("X-Platform-Key", pkey)],
+        Some(json!({"days": 30, "review_notes": "Verificado en Banesco"})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let created = json_body(&body);
+    assert!(created["license_key"].as_str().unwrap().starts_with("RUTA-"));
+    assert_eq!(created["max_trucks"], 10);
+
+    // 5. Newly created admin can immediately log in with the PIN chosen in the planilla
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        "/auth/login",
+        &[],
+        Some(json!({"cedula": "20456789", "pin": "4321"})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let login = json_body(&body);
+    assert_eq!(login["user"]["role"], "ADMIN");
+    assert_eq!(login["company"]["name"], "Distribuidora Los Andes C.A.");
+
+    // 6. Second request (TRIAL) -> rejected by operator
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        "/api/v1/public/register",
+        &[],
+        Some(json!({
+            "company_name": "Prueba Descartada C.A.",
+            "tax_id": "J-50999888-1",
+            "contact_name": "Luis Mora",
+            "contact_email": "luis@descartada.ve",
+            "contact_phone": "0416-7778899",
+            "admin_cedula": "21555666",
+            "admin_pin": "5678",
+            "max_trucks": 1,
+            "plan_type": "TRIAL",
+            "accepted_terms": true
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let reject_id = json_body(&body)["id"].as_str().unwrap().to_string();
+    assert_eq!(json_body(&body)["payment_amount_usd"], 0.0);
+
+    let (st, _, _) = send(
+        &env.app,
+        Method::POST,
+        &format!("/api/v1/platform/registrations/{reject_id}/reject"),
+        &[("X-Platform-Key", pkey)],
+        Some(json!({"review_notes": "Datos incompletos"})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    // Approving an already rejected request fails with 409
+    let (st, _, body) = send(
+        &env.app,
+        Method::POST,
+        &format!("/api/v1/platform/registrations/{reject_id}/approve"),
+        &[("X-Platform-Key", pkey)],
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    assert_eq!(json_body(&body)["code"], "REQUEST_ALREADY_PROCESSED");
+}
+
 
 

@@ -55,6 +55,29 @@ export type CompanyCreatedOut = {
 	admin_user_id: string;
 };
 
+export type RegistrationRequestOut = {
+	id: string;
+	company_name: string;
+	tax_id: string;
+	contact_name: string;
+	contact_email: string;
+	contact_phone: string;
+	admin_cedula: string;
+	max_trucks: number;
+	plan_type: "TRIAL" | "PAID" | string;
+	payment_method: string | null;
+	payment_reference: string | null;
+	payment_amount_usd: number;
+	notes: string | null;
+	accepted_terms_at: string;
+	accepted_ip: string | null;
+	status: "PENDING" | "APPROVED" | "REJECTED" | string;
+	review_notes: string | null;
+	reviewed_at: string | null;
+	created_company_id: string | null;
+	created_at: string;
+};
+
 export type CompanyCreateRequest = {
 	name: string;
 	tax_id: string;

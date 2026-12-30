@@ -49,6 +49,7 @@ const activityChartConfig = {
 
 export type PlatformSection =
 	| "overview"
+	| "registrations"
 	| "companies"
 	| "users"
 	| "devices"

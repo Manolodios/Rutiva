@@ -10,7 +10,7 @@ use axum::{
     routing::{delete, get, patch, post},
 };
 use chrono::{DateTime, Duration, Months, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
@@ -69,6 +69,15 @@ pub fn router() -> Router<AppState> {
         .route("/users/{user_id}/reset-pin", post(reset_global_user_pin))
         .route("/devices", get(list_global_devices))
         .route("/security-events", get(list_global_security_events))
+        .route("/registrations", get(list_registrations))
+        .route(
+            "/registrations/{request_id}/approve",
+            post(approve_registration),
+        )
+        .route(
+            "/registrations/{request_id}/reject",
+            post(reject_registration),
+        )
         .route(
             "/maintenance/purge-revoked-tokens",
             post(purge_revoked_tokens),
@@ -1805,3 +1814,369 @@ async fn unlock_rate_limit(
         payload.scope
     ))))
 }
+
+// ---------------------------------------------------------- registrations --
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RegistrationRequestOut {
+    pub id: Uuid,
+    pub company_name: String,
+    pub tax_id: String,
+    pub contact_name: String,
+    pub contact_email: String,
+    pub contact_phone: String,
+    pub admin_cedula: String,
+    pub max_trucks: i32,
+    pub plan_type: String,
+    pub payment_method: Option<String>,
+    pub payment_reference: Option<String>,
+    pub payment_amount_usd: f64,
+    pub notes: Option<String>,
+    pub accepted_terms_at: DateTime<Utc>,
+    pub accepted_ip: Option<String>,
+    pub status: String,
+    pub review_notes: Option<String>,
+    pub reviewed_at: Option<DateTime<Utc>>,
+    pub created_company_id: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RegistrationListQuery {
+    status: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ApproveRegistrationPayload {
+    /// License duration in days (default: 30, range 1..=3650).
+    days: Option<i64>,
+    /// Override truck limit if needed (default: requested max_trucks).
+    max_trucks: Option<i32>,
+    review_notes: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct RejectRegistrationPayload {
+    review_notes: Option<String>,
+}
+
+fn registration_from_row(r: &crate::db::DbRow) -> RegistrationRequestOut {
+    RegistrationRequestOut {
+        id: r.get_uuid("id"),
+        company_name: r.get_str("company_name"),
+        tax_id: r.get_str("tax_id"),
+        contact_name: r.get_str("contact_name"),
+        contact_email: r.get_str("contact_email"),
+        contact_phone: r.get_str("contact_phone"),
+        admin_cedula: r.get_str("admin_cedula"),
+        max_trucks: r.get_i32("max_trucks"),
+        plan_type: r.get_str("plan_type"),
+        payment_method: r.get_opt_str("payment_method"),
+        payment_reference: r.get_opt_str("payment_reference"),
+        payment_amount_usd: r.get_f64("payment_amount_usd"),
+        notes: r.get_opt_str("notes"),
+        accepted_terms_at: r.get_datetime("accepted_terms_at"),
+        accepted_ip: r.get_opt_str("accepted_ip"),
+        status: r.get_str("status"),
+        review_notes: r.get_opt_str("review_notes"),
+        reviewed_at: r.get_opt_datetime("reviewed_at"),
+        created_company_id: r.get_opt_uuid("created_company_id"),
+        created_at: r.get_datetime("created_at"),
+    }
+}
+
+async fn list_registrations(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+    QueryParams(q): QueryParams<RegistrationListQuery>,
+) -> Result<Json<Vec<RegistrationRequestOut>>, AppError> {
+    require_platform_key(&state, &headers, &ip).await?;
+
+    let rows = if let Some(ref st) = q.status {
+        let normalized = st.trim().to_uppercase();
+        if !normalized.is_empty() && normalized != "ALL" {
+            state
+                .db
+                .fetch_all(
+                    "SELECT id, company_name, tax_id, contact_name, contact_email, contact_phone,
+                            admin_cedula, max_trucks, plan_type, payment_method, payment_reference,
+                            payment_amount_usd, notes, accepted_terms_at, accepted_ip, status,
+                            review_notes, reviewed_at, created_company_id, created_at
+                     FROM registration_requests
+                     WHERE status = $1
+                     ORDER BY created_at DESC",
+                    &[DbParam::Text(normalized)],
+                )
+                .await?
+        } else {
+            state
+                .db
+                .fetch_all(
+                    "SELECT id, company_name, tax_id, contact_name, contact_email, contact_phone,
+                            admin_cedula, max_trucks, plan_type, payment_method, payment_reference,
+                            payment_amount_usd, notes, accepted_terms_at, accepted_ip, status,
+                            review_notes, reviewed_at, created_company_id, created_at
+                     FROM registration_requests
+                     ORDER BY CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END, created_at DESC",
+                    &[],
+                )
+                .await?
+        }
+    } else {
+        state
+            .db
+            .fetch_all(
+                "SELECT id, company_name, tax_id, contact_name, contact_email, contact_phone,
+                        admin_cedula, max_trucks, plan_type, payment_method, payment_reference,
+                        payment_amount_usd, notes, accepted_terms_at, accepted_ip, status,
+                        review_notes, reviewed_at, created_company_id, created_at
+                 FROM registration_requests
+                 ORDER BY CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END, created_at DESC",
+                &[],
+            )
+            .await?
+    };
+
+    Ok(Json(rows.iter().map(registration_from_row).collect()))
+}
+
+async fn approve_registration(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+    PathParam(request_id): PathParam<Uuid>,
+    body: Bytes,
+) -> Result<(StatusCode, Json<CompanyCreatedOut>), AppError> {
+    require_platform_key(&state, &headers, &ip).await?;
+
+    let payload: ApproveRegistrationPayload = if body.is_empty() {
+        ApproveRegistrationPayload::default()
+    } else {
+        serde_json::from_slice(&body)
+            .map_err(|_| AppError::bad_request("Cuerpo JSON inválido.", "INVALID_JSON"))?
+    };
+
+    let days = payload.days.unwrap_or(30);
+    if !(1..=3650).contains(&days) {
+        return Err(AppError::validation(
+            "days",
+            "Los días de vigencia deben estar entre 1 y 3650",
+        ));
+    }
+
+    let row = state
+        .db
+        .fetch_optional(
+            "SELECT id, company_name, tax_id, contact_name, admin_cedula, admin_pin_hash,
+                    max_trucks, status
+             FROM registration_requests
+             WHERE id = $1",
+            &[DbParam::Uuid(request_id)],
+        )
+        .await?
+        .ok_or_else(|| {
+            AppError::not_found("Solicitud de registro no encontrada.", "REQUEST_NOT_FOUND")
+        })?;
+
+    let status = row.get_str("status");
+    if status != "PENDING" {
+        return Err(AppError::conflict(
+            "Esta solicitud ya fue procesada.",
+            "REQUEST_ALREADY_PROCESSED",
+        ));
+    }
+
+    let company_name = row.get_str("company_name");
+    let tax_id = row.get_str("tax_id");
+    let contact_name = row.get_str("contact_name");
+    let admin_cedula = row.get_str("admin_cedula");
+    let admin_pin_hash = row.get_str("admin_pin_hash");
+    let max_trucks = payload.max_trucks.unwrap_or_else(|| row.get_i32("max_trucks"));
+
+    if !(1..=10_000).contains(&max_trucks) {
+        return Err(AppError::validation(
+            "max_trucks",
+            "La cantidad de camiones debe estar entre 1 y 10000",
+        ));
+    }
+
+    // Re-check uniqueness right before creating company + admin.
+    if state
+        .db
+        .fetch_optional(
+            "SELECT id FROM companies WHERE LOWER(tax_id) = LOWER($1)",
+            &[DbParam::Text(tax_id.clone())],
+        )
+        .await?
+        .is_some()
+    {
+        return Err(AppError::conflict(
+            "Ya existe una empresa registrada con ese RIF.",
+            "TAX_ID_EXISTS",
+        ));
+    }
+    if state
+        .db
+        .fetch_optional(
+            "SELECT id FROM users WHERE user_cedula = $1",
+            &[DbParam::Text(admin_cedula.clone())],
+        )
+        .await?
+        .is_some()
+    {
+        return Err(AppError::conflict(
+            "La cédula del administrador ya está registrada.",
+            "CEDULA_EXISTS",
+        ));
+    }
+
+    let license_key = unique_license_key(&state).await?;
+    let company_id = Uuid::new_v4();
+    let admin_user_id = Uuid::new_v4();
+    let now = utcnow();
+    let today = local_today(&state.settings.report_timezone);
+    let expiration_date = today + Duration::days(days);
+    let review_notes = payload
+        .review_notes
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    let mut tx = state.db.begin().await?;
+    tx.execute(
+        "INSERT INTO companies (
+            id, name, tax_id, license_key, subscription_status, expiration_date,
+            max_trucks, is_active, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        &[
+            DbParam::Uuid(company_id),
+            DbParam::Text(company_name.clone()),
+            DbParam::Text(tax_id),
+            DbParam::Text(license_key.clone()),
+            DbParam::Text(SubscriptionStatus::Active.as_str().to_string()),
+            DbParam::Date(expiration_date),
+            DbParam::I32(max_trucks),
+            DbParam::Bool(true),
+            DbParam::DateTime(now),
+            DbParam::DateTime(now),
+        ],
+    )
+    .await?;
+
+    tx.execute(
+        "INSERT INTO users (
+            id, company_id, user_cedula, pin_hash, full_name, role,
+            is_active, last_login_at, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        &[
+            DbParam::Uuid(admin_user_id),
+            DbParam::Uuid(company_id),
+            DbParam::Text(admin_cedula),
+            DbParam::Text(admin_pin_hash),
+            DbParam::Text(contact_name),
+            DbParam::Text(Role::Admin.as_str().to_string()),
+            DbParam::Bool(true),
+            DbParam::OptDateTime(None),
+            DbParam::DateTime(now),
+            DbParam::DateTime(now),
+        ],
+    )
+    .await?;
+
+    tx.execute(
+        "UPDATE registration_requests
+         SET status = 'APPROVED',
+             review_notes = $1,
+             reviewed_at = $2,
+             created_company_id = $3,
+             updated_at = $4
+         WHERE id = $5",
+        &[
+            DbParam::OptText(review_notes),
+            DbParam::DateTime(now),
+            DbParam::Uuid(company_id),
+            DbParam::DateTime(now),
+            DbParam::Uuid(request_id),
+        ],
+    )
+    .await?;
+    tx.commit().await?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(CompanyCreatedOut {
+            company_id,
+            name: company_name,
+            license_key,
+            expiration_date,
+            max_trucks,
+            admin_user_id,
+        }),
+    ))
+}
+
+async fn reject_registration(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+    PathParam(request_id): PathParam<Uuid>,
+    body: Bytes,
+) -> Result<Json<Message>, AppError> {
+    require_platform_key(&state, &headers, &ip).await?;
+
+    let payload: RejectRegistrationPayload = if body.is_empty() {
+        RejectRegistrationPayload::default()
+    } else {
+        serde_json::from_slice(&body)
+            .map_err(|_| AppError::bad_request("Cuerpo JSON inválido.", "INVALID_JSON"))?
+    };
+
+    let row = state
+        .db
+        .fetch_optional(
+            "SELECT status FROM registration_requests WHERE id = $1",
+            &[DbParam::Uuid(request_id)],
+        )
+        .await?
+        .ok_or_else(|| {
+            AppError::not_found("Solicitud de registro no encontrada.", "REQUEST_NOT_FOUND")
+        })?;
+
+    if row.get_str("status") != "PENDING" {
+        return Err(AppError::conflict(
+            "Esta solicitud ya fue procesada.",
+            "REQUEST_ALREADY_PROCESSED",
+        ));
+    }
+
+    let now = utcnow();
+    let review_notes = payload
+        .review_notes
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    state
+        .db
+        .execute(
+            "UPDATE registration_requests
+             SET status = 'REJECTED',
+                 review_notes = $1,
+                 reviewed_at = $2,
+                 updated_at = $3
+             WHERE id = $4",
+            &[
+                DbParam::OptText(review_notes),
+                DbParam::DateTime(now),
+                DbParam::DateTime(now),
+                DbParam::Uuid(request_id),
+            ],
+        )
+        .await?;
+
+    Ok(Json(Message::ok("Solicitud rechazada.")))
+}
+

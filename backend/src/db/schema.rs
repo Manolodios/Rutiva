@@ -233,6 +233,35 @@ const POSTGRES_DDL: &[&str] = &[
         PRIMARY KEY (jti)
     )"#,
     "CREATE INDEX IF NOT EXISTS ix_revoked_tokens_expires_at ON revoked_tokens (expires_at)",
+    r#"CREATE TABLE IF NOT EXISTS registration_requests (
+        id UUID NOT NULL,
+        company_name VARCHAR(200) NOT NULL,
+        tax_id VARCHAR(50) NOT NULL,
+        contact_name VARCHAR(200) NOT NULL,
+        contact_email VARCHAR(200) NOT NULL,
+        contact_phone VARCHAR(50) NOT NULL,
+        admin_cedula VARCHAR(32) NOT NULL,
+        admin_pin_hash VARCHAR(128) NOT NULL,
+        max_trucks INTEGER NOT NULL,
+        plan_type VARCHAR(32) NOT NULL,
+        payment_method VARCHAR(32),
+        payment_reference VARCHAR(120),
+        payment_amount_usd DOUBLE PRECISION NOT NULL,
+        notes TEXT,
+        accepted_terms_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        accepted_ip VARCHAR(64),
+        status VARCHAR(32) NOT NULL,
+        review_notes TEXT,
+        reviewed_at TIMESTAMP WITH TIME ZONE,
+        created_company_id UUID,
+        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        PRIMARY KEY (id),
+        FOREIGN KEY(created_company_id) REFERENCES companies (id) ON DELETE SET NULL
+    )"#,
+    "CREATE INDEX IF NOT EXISTS ix_registration_requests_status ON registration_requests (status)",
+    "CREATE INDEX IF NOT EXISTS ix_registration_requests_tax_id ON registration_requests (tax_id)",
+    "CREATE INDEX IF NOT EXISTS ix_registration_requests_admin_cedula ON registration_requests (admin_cedula)",
 ];
 
 const SQLITE_DDL: &[&str] = &[
@@ -429,6 +458,33 @@ const SQLITE_DDL: &[&str] = &[
         revoked_at TEXT NOT NULL
     )"#,
     "CREATE INDEX IF NOT EXISTS ix_revoked_tokens_expires_at ON revoked_tokens (expires_at)",
+    r#"CREATE TABLE IF NOT EXISTS registration_requests (
+        id TEXT NOT NULL PRIMARY KEY,
+        company_name VARCHAR(200) NOT NULL,
+        tax_id VARCHAR(50) NOT NULL,
+        contact_name VARCHAR(200) NOT NULL,
+        contact_email VARCHAR(200) NOT NULL,
+        contact_phone VARCHAR(50) NOT NULL,
+        admin_cedula VARCHAR(32) NOT NULL,
+        admin_pin_hash VARCHAR(128) NOT NULL,
+        max_trucks INTEGER NOT NULL,
+        plan_type VARCHAR(32) NOT NULL,
+        payment_method VARCHAR(32),
+        payment_reference VARCHAR(120),
+        payment_amount_usd REAL NOT NULL,
+        notes TEXT,
+        accepted_terms_at TEXT NOT NULL,
+        accepted_ip VARCHAR(64),
+        status VARCHAR(32) NOT NULL,
+        review_notes TEXT,
+        reviewed_at TEXT,
+        created_company_id TEXT REFERENCES companies (id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )"#,
+    "CREATE INDEX IF NOT EXISTS ix_registration_requests_status ON registration_requests (status)",
+    "CREATE INDEX IF NOT EXISTS ix_registration_requests_tax_id ON registration_requests (tax_id)",
+    "CREATE INDEX IF NOT EXISTS ix_registration_requests_admin_cedula ON registration_requests (admin_cedula)",
 ];
 
 fn extract_ddl_object_name(stmt: &str) -> Option<&str> {

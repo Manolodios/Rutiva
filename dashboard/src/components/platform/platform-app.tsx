@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import {
 	BuildingIcon,
+	InboxIcon,
 	LayoutDashboardIcon,
 	LockIcon,
 	LogInIcon,
@@ -26,6 +27,7 @@ import {
 	PlatformOverview,
 	type PlatformSection,
 } from "@/components/platform/platform-overview";
+import { PlatformRegistrations } from "@/components/platform/platform-registrations";
 import { PlatformSecurity } from "@/components/platform/platform-security";
 import { PlatformSystem } from "@/components/platform/platform-system";
 import { PlatformUsers } from "@/components/platform/platform-users";
@@ -46,6 +48,7 @@ import {
 	type CompanyHealth,
 	type CompanyOut,
 	type PlatformOverviewOut,
+	type RegistrationRequestOut,
 } from "@/lib/platform";
 import { useAsyncData } from "@/lib/use-async";
 
@@ -145,6 +148,7 @@ function PlatformGate({ onUnlock }: { onUnlock: (key: string) => void }) {
 type PlatformBundle = {
 	overview: PlatformOverviewOut;
 	companies: CompanyOut[];
+	registrations: RegistrationRequestOut[];
 	loadedAt: Date;
 };
 
@@ -155,6 +159,10 @@ const SECTION_META: Record<
 	overview: {
 		title: "Resumen ejecutivo",
 		subtitle: "Telemetría global, actividad de los últimos 14 días y salud de cuentas",
+	},
+	registrations: {
+		title: "Solicitudes de alta",
+		subtitle: "Planillas enviadas por clientes listas para verificar pago y activar en 1 clic",
 	},
 	companies: {
 		title: "Empresas y licencias",
@@ -180,11 +188,12 @@ const SECTION_META: Record<
 
 function PlatformDashboard({ onExit }: { onExit: () => void }) {
 	const state = useAsyncData<PlatformBundle>(async () => {
-		const [overview, companies] = await Promise.all([
+		const [overview, companies, registrations] = await Promise.all([
 			platformApi<PlatformOverviewOut>("/api/v1/platform/overview"),
 			platformApi<CompanyOut[]>("/api/v1/platform/companies"),
+			platformApi<RegistrationRequestOut[]>("/api/v1/platform/registrations"),
 		]);
-		return { overview, companies, loadedAt: new Date() };
+		return { overview, companies, registrations, loadedAt: new Date() };
 	}, []);
 
 	const [section, setSection] = useState<PlatformSection>("overview");
@@ -194,7 +203,13 @@ function PlatformDashboard({ onExit }: { onExit: () => void }) {
 	const [inspectingId, setInspectingId] = useState<string | null>(null);
 
 	const companies = state.data?.companies ?? [];
+	const registrations = state.data?.registrations ?? [];
 	const overview = state.data?.overview ?? null;
+
+	const pendingRegistrations = useMemo(
+		() => registrations.filter((r) => r.status === "PENDING").length,
+		[registrations],
+	);
 
 	const attentionCount = useMemo(() => {
 		let count = 0;
@@ -237,6 +252,13 @@ function PlatformDashboard({ onExit }: { onExit: () => void }) {
 			id: "overview",
 			label: "Resumen",
 			icon: <LayoutDashboardIcon className="size-4" />,
+		},
+		{
+			id: "registrations",
+			label: "Solicitudes",
+			icon: <InboxIcon className="size-4" />,
+			badge: pendingRegistrations > 0 ? pendingRegistrations : undefined,
+			badgeTone: "warn",
 		},
 		{
 			id: "companies",
@@ -467,6 +489,14 @@ function PlatformDashboard({ onExit }: { onExit: () => void }) {
 									onInspectCompany={setInspectingId}
 									onNavigate={setSection}
 									overview={overview}
+								/>
+							) : null}
+
+							{section === "registrations" ? (
+								<PlatformRegistrations
+									onChanged={state.reload}
+									onInspectCompany={setInspectingId}
+									registrations={registrations}
 								/>
 							) : null}
 
