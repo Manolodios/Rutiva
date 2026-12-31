@@ -83,17 +83,43 @@ export const REJECTION_LABEL: Record<string, string> = {
 };
 
 export const SECURITY_EVENT_LABEL: Record<string, string> = {
-	MOCK_GPS: "GPS simulado",
+	MOCK_GPS: "GPS simulado detectado",
+	MOCK_LOCATION: "GPS simulado detectado",
 	SPEED_ANOMALY: "Velocidad imposible",
+	IMPOSSIBLE_SPEED: "Velocidad imposible",
 	TIMESTAMP_SKEW: "Reloj adelantado",
 	STALE_SCAN: "Escaneo offline antiguo",
 	PIN_LOCKOUT: "Bloqueo de PIN",
 	DEVICE_LIMIT: "Límite de dispositivos",
 	CROSS_TENANT: "Licencia cruzada",
-	MANIFEST_MISMATCH: "Fuera del manifiesto",
+	MANIFEST_MISMATCH: "Producto fuera de manifiesto",
+	OUT_OF_MANIFEST: "Producto fuera de manifiesto",
 	DUPLICATE_SCAN: "Escaneo duplicado",
-	OTHER: "Otro",
+	OTHER: "Alerta de seguridad",
 };
+
+export type SecuritySeverity = "critical" | "warning" | "info";
+
+export function securityEventSeverity(eventType: string): SecuritySeverity {
+	switch (eventType) {
+		case "MOCK_GPS":
+		case "MOCK_LOCATION":
+		case "SPEED_ANOMALY":
+		case "IMPOSSIBLE_SPEED":
+		case "CROSS_TENANT":
+		case "PIN_LOCKOUT":
+			return "critical";
+		case "MANIFEST_MISMATCH":
+		case "OUT_OF_MANIFEST":
+		case "TIMESTAMP_SKEW":
+		case "STALE_SCAN":
+		case "DEVICE_LIMIT":
+		case "DUPLICATE_SCAN":
+			return "warning";
+		default:
+			return "info";
+	}
+}
 
 export const ROLE_LABEL: Record<string, string> = {
 	ADMIN: "Administrador",
@@ -153,11 +179,12 @@ export function formatSecurityDetail(
 			if (wait !== null) parts.push(`bloqueado ${waitLabel(wait)}`);
 			return parts.length ? parts.join(" · ") : "Bloqueo temporal por intentos fallidos";
 		}
-		case "MOCK_GPS": {
-			const qr = detailText(data, "qr_code");
-			const reason = detailText(data, "motivo");
-			if (qr) return `Ubicación simulada al escanear ${qr}`;
-			return reason ? `Ubicación simulada: ${reason}` : "Ubicación simulada detectada";
+		case "MOCK_GPS":
+		case "MOCK_LOCATION": {
+			const qr = detailText(data, "qr_code") ?? detailText(data, "barcode");
+			const reason = detailText(data, "motivo") ?? detailText(data, "reason");
+			if (qr) return `Ubicación simulada al escanear código ${qr}`;
+			return reason ? reason : "Ubicación simulada detectada en el dispositivo";
 		}
 		case "TIMESTAMP_SKEW": {
 			const skew = detailNumber(data, "desfase_segundos");
@@ -189,19 +216,32 @@ export function formatSecurityDetail(
 			}
 			return "Escaneo sincronizado fuera del plazo permitido";
 		}
-		case "SPEED_ANOMALY": {
+		case "SPEED_ANOMALY":
+		case "IMPOSSIBLE_SPEED": {
 			const speed = detailNumber(data, "implied_speed_kmh");
-			const distance = detailNumber(data, "distance_m");
+			const distanceKm = detailNumber(data, "distance_km");
+			const distanceM = detailNumber(data, "distance_m");
+			const elapsed = detailNumber(data, "elapsed_seconds");
 			const parts: string[] = [];
 			if (speed !== null) {
 				parts.push(`${speed.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} km/h`);
 			}
-			if (distance !== null) parts.push(`en ${formatInteger(Math.round(distance))} m`);
-			return parts.length ? `Velocidad calculada: ${parts.join(" ")}` : "Velocidad imposible detectada";
+			if (distanceKm !== null) {
+				parts.push(`en ${distanceKm.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} km`);
+			} else if (distanceM !== null) {
+				parts.push(`en ${formatInteger(Math.round(distanceM))} m`);
+			}
+			if (elapsed !== null) {
+				parts.push(`(${waitLabel(elapsed)})`);
+			}
+			return parts.length ? parts.join(" ") : "Velocidad imposible detectada";
 		}
-		case "MANIFEST_MISMATCH": {
+		case "MANIFEST_MISMATCH":
+		case "OUT_OF_MANIFEST": {
 			const qr = detailText(data, "qr_escaneado") ?? detailText(data, "barcode");
-			return qr ? `QR fuera del manifiesto: ${qr}` : "Producto fuera del manifiesto";
+			return qr
+				? `Código ${qr} no pertenece al manifiesto de la ruta`
+				: "Producto fuera del manifiesto de la ruta";
 		}
 		case "DUPLICATE_SCAN": {
 			const attempts = detailNumber(data, "intentos");

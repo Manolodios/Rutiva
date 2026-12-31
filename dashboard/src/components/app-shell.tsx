@@ -24,7 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 							</div>
 							<div className="flex items-center gap-2">
 								<a
-									className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 font-semibold text-white transition-colors hover:bg-brand/90"
+									className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
 									href={DEMO_WHATSAPP_URL}
 									rel="noreferrer"
 									target="_blank"

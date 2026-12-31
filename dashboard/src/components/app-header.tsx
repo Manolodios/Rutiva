@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Bell, Sun, Moon } from "lucide-react";
+import { Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
@@ -9,23 +9,9 @@ import { visibleNavLinks } from "@/components/app-shared";
 import { CustomSidebarTrigger } from "@/components/custom-sidebar-trigger";
 import { DesktopUpdateHeaderButton } from "@/components/desktop-updater";
 import { NavUser } from "@/components/nav-user";
+import { NotificationBell } from "@/components/notifications-popover";
 import { useAuth } from "@/lib/auth";
 import { useHash } from "@/lib/use-hash";
-import { useDashboardData } from "@/lib/use-dashboard";
-import {
-	SECURITY_EVENT_LABEL,
-	formatSecurityDetail,
-	formatDateTime,
-} from "@/lib/format";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
 
 export function AppHeader() {
 	const { user } = useAuth();
@@ -71,46 +57,6 @@ export function AppHeader() {
 				{user?.role !== "DRIVER" ? <NotificationBell /> : null}
 			</div>
 		</header>
-	);
-}
-
-function NotificationBell() {
-	const { summary, securityEvents, reload } = useDashboardData();
-	const count = summary?.alerts?.security_events_24h ?? 0;
-	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<Button aria-label="Notificaciones" size="icon-sm" variant="outline" className="relative">
-					<Bell className="size-4" />
-					{count > 0 && (
-						<span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center">
-							{count}
-						</span>
-					)}
-				</Button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="w-72">
-				<DropdownMenuLabel>Alertas recientes (24 h)</DropdownMenuLabel>
-				<DropdownMenuSeparator />
-				{count === 0 && securityEvents.length === 0 ? (
-					<DropdownMenuItem disabled>Sin alertas recientes.</DropdownMenuItem>
-				) : (
-					securityEvents.map((event) => (
-						<DropdownMenuItem key={event.id} className="flex flex-col items-start gap-0.5 text-xs">
-							<span className="font-medium">
-								{SECURITY_EVENT_LABEL[event.event_type] ?? event.event_type}
-							</span>
-							<span className="text-muted-foreground">{formatSecurityDetail(event.event_type, event.detail)}</span>
-							<span className="text-[10px] text-muted-foreground">{formatDateTime(event.created_at)}</span>
-						</DropdownMenuItem>
-					))
-				)}
-				<DropdownMenuSeparator />
-				<DropdownMenuItem onClick={() => void reload()} className="text-muted-foreground text-xs">
-					Actualizar
-				</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
 	);
 }
 
