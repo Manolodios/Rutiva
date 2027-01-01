@@ -22,7 +22,7 @@ export const faqs: FaqItem[] = [
   },
   {
     q: "¿Cuánto cuesta y cómo se paga?",
-    a: "Desde $15 por camión al mes, con un mínimo de $30/mes. Desde 10 camiones, $12 por camión. Son 30 días de prueba, sin permanencia, y el pago se coordina por WhatsApp.",
+    a: "Desde $15 por camión al mes, con un mínimo de $30/mes. Desde 10 camiones, $12 por camión. Tienes 30 días de prueba gratis sin permanencia y aceptamos Pago Móvil, transferencia o Binance directamente desde la planilla de registro.",
   },
   {
     q: "¿Puedo exportar mis reportes?",
@@ -34,6 +34,6 @@ export const faqs: FaqItem[] = [
   },
   {
     q: "¿Cómo empiezo?",
-    a: "Escríbenos por WhatsApp. Cargamos tu lista de clientes, productos y camiones, y en menos de un día puedes tener la primera ruta en la calle. Te acompañamos en la puesta en marcha.",
+    a: "Llena la planilla de registro en línea para pedir tus 30 días gratis. En cuanto validamos tus datos activamos tu empresa con tu clave de licencia, y puedes cargar tus productos, camiones y rutas el mismo día.",
   },
 ];

@@ -1,9 +1,9 @@
-import { FlaskConical, LogOut, MessageCircle } from "lucide-react";
+import { Building2, FlaskConical, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppHeader } from "@/components/app-header";
 import { AppSidebar } from "@/components/app-sidebar";
-import { DEMO_WHATSAPP_URL, exitDemoMode, isDemoMode } from "@/lib/demo-mode";
+import { exitDemoMode, isDemoMode } from "@/lib/demo-mode";
 import { DashboardProvider } from "@/lib/use-dashboard";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -23,15 +23,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 								</span>
 							</div>
 							<div className="flex items-center gap-2">
-								<a
+								<button
 									className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
-									href={DEMO_WHATSAPP_URL}
-									rel="noreferrer"
-									target="_blank"
+									onClick={() => exitDemoMode("#/registro")}
+									type="button"
 								>
-									<MessageCircle className="size-3.5" />
+									<Building2 className="size-3.5" />
 									Activar cuenta real
-								</a>
+								</button>
 								<button
 									className="inline-flex items-center gap-1 rounded-full border border-amber-700/30 px-3 py-1 font-medium transition-colors hover:bg-amber-500/20"
 									onClick={() => exitDemoMode()}

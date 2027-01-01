@@ -1,18 +1,16 @@
-import { WA_URL } from "@/lib/site";
+import { REGISTER_URL } from "@/lib/site";
 
 export function CtaBand() {
   return (
-    <section aria-label="Hablemos por WhatsApp" className="bg-maroon">
+    <section aria-label="Registrar empresa en Rutiva" className="bg-maroon">
       <a
-        href={WA_URL}
-        target="_blank"
-        rel="noopener noreferrer"
+        href={REGISTER_URL}
         className="group block overflow-hidden bg-maroon pb-3 text-ink transition-colors hover:bg-brand hover:text-white focus-visible:bg-brand focus-visible:text-white md:pb-5"
       >
         <div className="shell relative z-20 flex min-h-[46svh] flex-col justify-between gap-8 pt-8 md:min-h-[60svh] md:pt-10">
           <div className="flex items-start justify-between gap-6">
-            <p className="max-w-[28ch] text-lg font-medium leading-snug md:text-xl">
-              ¿Listo para controlar tu flota? Habla con nuestro equipo.
+            <p className="max-w-[30ch] text-lg font-medium leading-snug md:text-xl">
+              Llena la planilla y activa 30 días gratis para tu flota en minutos.
             </p>
             <svg
               aria-hidden="true"
@@ -29,8 +27,8 @@ export function CtaBand() {
             </svg>
           </div>
 
-          <span className="block select-none whitespace-nowrap text-center text-[clamp(2.9rem,19.6vw,17.6rem)] font-semibold leading-[0.78] tracking-[-0.06em]">
-            Hablemos
+          <span className="block select-none whitespace-nowrap text-center text-[clamp(2.5rem,15.5vw,14rem)] font-semibold leading-[0.82] tracking-[-0.055em]">
+            Empieza hoy
           </span>
         </div>
       </a>

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Check, FlaskConical, Lock, Monitor, Smartphone } from "lucide-react";
-import { APK_URLS, APP_URL, DEMO_CREDENTIALS, DEMO_URL, DESKTOP_URL, REGISTER_URL } from "@/lib/site";
+import { APK_URLS, APP_URL, DEMO_CREDENTIALS, DEMO_URL, DESKTOP_URL } from "@/lib/site";
 
 export function DemoSection() {
   return (
@@ -116,16 +116,10 @@ export function DemoSection() {
               <div className="flex flex-wrap gap-2">
                 <a
                   href={APP_URL}
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-2 border-ink/25 px-4 text-sm font-semibold text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white"
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-5 text-sm font-semibold text-paper transition-colors hover:bg-brand hover:text-white"
                 >
                   Entrar al panel
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </a>
-                <a
-                  href={REGISTER_URL}
-                  className="inline-flex h-11 items-center justify-center rounded-full bg-ink px-4 text-sm font-semibold text-paper transition-colors hover:bg-brand hover:text-white"
-                >
-                  Registrar empresa
                 </a>
               </div>
             </div>

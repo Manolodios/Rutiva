@@ -42,17 +42,18 @@ export function isDemoMode(): boolean {
 	}
 }
 
-/** Exits standalone demo mode and returns to the official login screen. */
-export function exitDemoMode(): void {
+/** Exits standalone demo mode and navigates to the target hash (default login). */
+export function exitDemoMode(targetHash = "#/"): void {
 	if (typeof window === "undefined") return;
 	try {
 		sessionStorage.removeItem(DEMO_FLAG_KEY);
 		const url = new URL(window.location.href);
 		if (url.searchParams.has("demo")) {
 			url.searchParams.delete("demo");
-			window.history.replaceState({}, "", url.pathname + url.search + "#/");
+			window.history.replaceState({}, "", url.pathname + url.search + targetHash);
+			window.dispatchEvent(new HashChangeEvent("hashchange"));
 		} else {
-			window.location.hash = "#/";
+			window.location.hash = targetHash;
 		}
 	} catch {
 		/* ignore */
@@ -680,7 +681,7 @@ export async function handleDemoApi(path: string, method = "GET"): Promise<unkno
 	if (verb !== "GET") {
 		throw new ApiError(
 			403,
-			"Modo demostración: esta vista no está conectada al servidor y no guarda cambios. Escríbenos por WhatsApp para activar tu prueba gratis de 30 días.",
+			"Modo demostración: esta vista no está conectada al servidor y no guarda cambios. Pulsa «Activar cuenta real» arriba para pedir tus 30 días gratis.",
 			"DEMO_MODE",
 		);
 	}
@@ -728,7 +729,7 @@ export async function handleDemoApi(path: string, method = "GET"): Promise<unkno
 export function throwDemoDownloadError(): never {
 	throw new ApiError(
 		403,
-		"Modo demostración: las descargas están desactivadas. Activa tu cuenta de prueba de 30 días por WhatsApp para exportar Excel, PDF y etiquetas QR.",
+		"Modo demostración: las descargas están desactivadas. Pulsa «Activar cuenta real» arriba para solicitar tus 30 días gratis y exportar Excel, PDF y etiquetas QR.",
 		"DEMO_MODE",
 	);
 }
