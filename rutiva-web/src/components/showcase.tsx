@@ -3,8 +3,8 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useRef, useState, type KeyboardEvent } from "react";
-import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { DEMO_URL } from "@/lib/site";
 
 const VIEWS = [
   {
@@ -160,13 +160,13 @@ export function Showcase() {
               {String(active + 1).padStart(2, "0")} / {String(VIEWS.length).padStart(2, "0")}
             </p>
             <p className="text-lg leading-relaxed text-ink md:col-span-8">{view.caption}</p>
-            <Link
-              href="#demo"
+            <a
+              href={DEMO_URL}
               className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-ember underline-offset-4 hover:underline md:col-span-2 md:justify-end"
             >
-              Ver demo
+              Abrir demo
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            </a>
           </div>
         </div>
       </div>

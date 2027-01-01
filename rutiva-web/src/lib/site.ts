@@ -1,9 +1,10 @@
 export const SITE_URL = "https://rutascan.onrender.com";
 export const APP_URL = "/app/";
 export const DEMO_URL = "/app/?demo=1";
+export const REGISTER_URL = "/app/#/registro";
 
 export const WA_URL =
-  "https://wa.me/584121640277?text=Hola%2C%20quiero%20probar%20Rutiva";
+  "https://wa.me/584121640277?text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20Rutiva%20para%20mi%20flota";
 export const WA_PHONE_DISPLAY = "+58 412 164 0277";
 export const WA_PHONE_TEL = "+584121640277";
 

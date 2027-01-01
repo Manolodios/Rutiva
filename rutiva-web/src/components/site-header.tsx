@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Menu, MessageCircle, X } from "lucide-react";
+import { Building2, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { APP_URL, WA_URL } from "@/lib/site";
+import { APP_URL, REGISTER_URL } from "@/lib/site";
 
 const NAV_LINKS = [
   { href: "#como-funciona", label: "Cómo funciona" },
@@ -52,13 +52,11 @@ export function SiteHeader() {
             Entrar al panel
           </a>
           <a
-            href={WA_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={REGISTER_URL}
             className="hidden h-11 items-center gap-2 rounded-full bg-brand px-5 text-[15px] font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink sm:inline-flex"
           >
-            <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />
-            Pedir demo
+            <Building2 className="h-[18px] w-[18px]" aria-hidden="true" />
+            Registrar empresa
           </a>
           <button
             type="button"
@@ -106,14 +104,12 @@ export function SiteHeader() {
               </li>
             </ul>
             <a
-              href={WA_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={REGISTER_URL}
               onClick={() => setOpen(false)}
               className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 text-base font-semibold text-white"
             >
-              <MessageCircle className="h-5 w-5" aria-hidden="true" />
-              Pedir demo por WhatsApp
+              <Building2 className="h-5 w-5" aria-hidden="true" />
+              Registrar mi empresa
             </a>
           </nav>
         </div>

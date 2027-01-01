@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Check, FlaskConical, Lock, Monitor, Smartphone } from "lucide-react";
-import { APK_URLS, APP_URL, DEMO_CREDENTIALS, DEMO_URL, DESKTOP_URL, WA_URL } from "@/lib/site";
+import { APK_URLS, APP_URL, DEMO_CREDENTIALS, DEMO_URL, DESKTOP_URL, REGISTER_URL } from "@/lib/site";
 
 export function DemoSection() {
   return (
@@ -32,15 +32,13 @@ export function DemoSection() {
             </li>
             <li className="flex items-start gap-3">
               <Check className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>Cuando quieras probar con tus camiones reales, te activamos tu empresa con 30 días gratis.</span>
+              <span>Cuando quieras probar con tus camiones reales, registra tu empresa y activa 30 días gratis.</span>
             </li>
           </ul>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               href={DEMO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
               className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink"
             >
               Abrir demo interactiva
@@ -124,12 +122,10 @@ export function DemoSection() {
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </a>
                 <a
-                  href={WA_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={REGISTER_URL}
                   className="inline-flex h-11 items-center justify-center rounded-full bg-ink px-4 text-sm font-semibold text-paper transition-colors hover:bg-brand hover:text-white"
                 >
-                  Pedir 30 días gratis
+                  Registrar empresa
                 </a>
               </div>
             </div>

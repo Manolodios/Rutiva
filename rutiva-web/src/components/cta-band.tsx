@@ -12,7 +12,7 @@ export function CtaBand() {
         <div className="shell relative z-20 flex min-h-[46svh] flex-col justify-between gap-8 pt-8 md:min-h-[60svh] md:pt-10">
           <div className="flex items-start justify-between gap-6">
             <p className="max-w-[28ch] text-lg font-medium leading-snug md:text-xl">
-              Un mensaje y te mostramos la demo con tus rutas.
+              ¿Listo para controlar tu flota? Habla con nuestro equipo.
             </p>
             <svg
               aria-hidden="true"

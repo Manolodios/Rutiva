@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import Link from "next/link";
-import { Check, MessageCircle, Minus, Plus } from "lucide-react";
-import { PRICING, WA_URL, monthlyPrice } from "@/lib/site";
+import { Building2, Check, Minus, Plus } from "lucide-react";
+import { DEMO_URL, PRICING, REGISTER_URL, WA_URL, monthlyPrice } from "@/lib/site";
 
 const MAX_TRUCKS = 30;
 const INCLUDES = ["Mapa en vivo", "Escaneo sin señal", "Reportes en Excel"];
@@ -48,7 +47,7 @@ export function Pricing() {
         <div className="mt-8 grid gap-8 md:mt-12 md:grid-cols-12 md:items-start">
           <div className="md:col-span-6">
             <p className="max-w-[46ch] text-lg leading-relaxed text-ink/85 md:text-xl">
-              Cada mes, mínimo $30. Desde 10 camiones, $12 por camión. 30 días de prueba, sin permanencia y pago por WhatsApp. La app Android y el panel web están incluidos.
+              Cada mes, mínimo $30. Desde 10 camiones, $12 por camión. 30 días de prueba sin permanencia; pago por Pago Móvil, transferencia o Binance. Incluye panel web, escritorio y app Android.
             </p>
 
             <p className="mt-6 text-sm font-semibold uppercase tracking-[0.16em] text-mustard">
@@ -69,20 +68,18 @@ export function Pricing() {
 
           <div className="flex flex-col items-start gap-4 md:col-span-6 md:items-end">
             <a
-              href={WA_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={REGISTER_URL}
               className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink"
             >
-              <MessageCircle className="h-5 w-5" aria-hidden="true" />
-              Pedir demo por WhatsApp
+              <Building2 className="h-5 w-5" aria-hidden="true" />
+              Registrar mi empresa
             </a>
-            <Link
-              href="#demo"
+            <a
+              href={DEMO_URL}
               className="text-[15px] font-semibold text-ink underline underline-offset-4 transition-colors hover:decoration-2"
             >
-              o prueba la demo ahora, sin hablar con nadie
-            </Link>
+              o explora la demo interactiva ahora
+            </a>
           </div>
         </div>
 
@@ -160,7 +157,7 @@ export function Pricing() {
                 <span className="mt-1 block text-sm text-muted">{hint}</span>
               </output>
               <p className="mt-5 border-t border-ink/10 pt-4 text-sm font-medium text-ink">
-                30 días de prueba · Sin permanencia · Pago por WhatsApp
+                30 días de prueba · Sin permanencia · Pago Móvil, transferencia o Binance
               </p>
             </div>
           </div>

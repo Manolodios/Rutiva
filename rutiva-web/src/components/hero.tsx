@@ -1,6 +1,5 @@
-import Link from "next/link";
-import { ArrowRight, MessageCircle } from "lucide-react";
-import { WA_URL } from "@/lib/site";
+import { ArrowRight, Building2 } from "lucide-react";
+import { DEMO_URL, REGISTER_URL } from "@/lib/site";
 
 export function Hero() {
   return (
@@ -29,21 +28,19 @@ export function Hero() {
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <Link
-                  href="#demo"
+                <a
+                  href={DEMO_URL}
                   className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-brand px-7 text-base font-semibold text-white transition-colors hover:bg-[#b3141f] focus-visible:outline-ink"
                 >
                   Probar la demo
                   <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                </Link>
+                </a>
                 <a
-                  href={WA_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={REGISTER_URL}
                   className="inline-flex h-14 items-center justify-center gap-2 rounded-full border-2 border-ink/30 px-7 text-base font-semibold text-ink transition-colors hover:border-brand hover:bg-brand hover:text-white focus-visible:outline-ink"
                 >
-                  <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                  Pedir demo por WhatsApp
+                  <Building2 className="h-5 w-5" aria-hidden="true" />
+                  Registrar mi empresa
                 </a>
               </div>
             </div>
@@ -51,7 +48,7 @@ export function Hero() {
             <ul className="flex flex-wrap gap-x-6 gap-y-3 text-[15px] font-medium text-muted lg:col-span-5 lg:justify-end lg:pb-1">
               <li>30 días de prueba</li>
               <li>Sin permanencia</li>
-              <li>Pago por WhatsApp</li>
+              <li>Alta en minutos</li>
             </ul>
           </div>
         </div>
