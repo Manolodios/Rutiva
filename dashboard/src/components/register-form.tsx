@@ -1,14 +1,17 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
 	ArrowLeftIcon,
 	Building2Icon,
 	CheckCircle2Icon,
+	CheckIcon,
+	CopyIcon,
 	CreditCardIcon,
 	MessageCircleIcon,
 	SparklesIcon,
 	TruckIcon,
 	UserIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Logo } from "@/components/logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +22,33 @@ const WHATSAPP_NUMBER = "584121640277";
 
 type PlanType = "TRIAL" | "PAID";
 type PaymentMethod = "PAGO_MOVIL" | "TRANSFERENCIA" | "BINANCE";
+
+type PaymentInfoOut = {
+	pago_movil: {
+		bank?: string;
+		phone?: string;
+		id?: string;
+		holder?: string;
+	} | null;
+	transferencia: {
+		bank?: string;
+		account?: string;
+		id?: string;
+		holder?: string;
+	} | null;
+	binance: {
+		pay_id?: string;
+		email?: string;
+		wallet?: string;
+		network?: string;
+	} | null;
+};
+
+type PaymentFieldRow = {
+	key: string;
+	label: string;
+	value: string;
+};
 
 type RegistrationSubmittedOut = {
 	id: string;
@@ -39,9 +69,43 @@ function calculateMonthlyUsd(trucks: number): number {
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {
 	PAGO_MOVIL: "Pago Móvil",
-	TRANSFERENCIA: "Transferencia bancaria",
-	BINANCE: "Binance Pay / USDT",
+	TRANSFERENCIA: "Transferencia",
+	BINANCE: "Binance",
 };
+
+function buildPaymentRows(
+	method: PaymentMethod,
+	info: PaymentInfoOut | null,
+): PaymentFieldRow[] {
+	if (!info) return [];
+	if (method === "PAGO_MOVIL" && info.pago_movil) {
+		const rows: PaymentFieldRow[] = [];
+		if (info.pago_movil.bank) rows.push({ key: "pm-bank", label: "Banco", value: info.pago_movil.bank });
+		if (info.pago_movil.phone) rows.push({ key: "pm-phone", label: "Teléfono", value: info.pago_movil.phone });
+		if (info.pago_movil.id) rows.push({ key: "pm-id", label: "Cédula / RIF", value: info.pago_movil.id });
+		if (info.pago_movil.holder) rows.push({ key: "pm-holder", label: "Titular", value: info.pago_movil.holder });
+		return rows;
+	}
+	if (method === "TRANSFERENCIA" && info.transferencia) {
+		const rows: PaymentFieldRow[] = [];
+		if (info.transferencia.bank) rows.push({ key: "tr-bank", label: "Banco", value: info.transferencia.bank });
+		if (info.transferencia.account) rows.push({ key: "tr-account", label: "N.º de cuenta", value: info.transferencia.account });
+		if (info.transferencia.id) rows.push({ key: "tr-id", label: "Cédula / RIF", value: info.transferencia.id });
+		if (info.transferencia.holder) rows.push({ key: "tr-holder", label: "Titular", value: info.transferencia.holder });
+		return rows;
+	}
+	if (method === "BINANCE" && info.binance) {
+		const rows: PaymentFieldRow[] = [];
+		if (info.binance.pay_id) rows.push({ key: "bn-payid", label: "Binance Pay ID", value: info.binance.pay_id });
+		if (info.binance.email) rows.push({ key: "bn-email", label: "Correo Binance", value: info.binance.email });
+		if (info.binance.wallet) {
+			const net = info.binance.network ? ` (${info.binance.network})` : "";
+			rows.push({ key: "bn-wallet", label: `Wallet USDT${net}`, value: info.binance.wallet });
+		}
+		return rows;
+	}
+	return [];
+}
 
 export function RegisterForm() {
 	const [planType, setPlanType] = useState<PlanType>("TRIAL");
@@ -61,8 +125,39 @@ export function RegisterForm() {
 	const [notes, setNotes] = useState("");
 	const [acceptedTerms, setAcceptedTerms] = useState(false);
 
+	const [paymentInfo, setPaymentInfo] = useState<PaymentInfoOut | null>(null);
+	const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		let cancelled = false;
+		fetch("/api/v1/public/payment-info")
+			.then((res) => (res.ok ? res.json() : null))
+			.then((data: PaymentInfoOut | null) => {
+				if (!cancelled && data) setPaymentInfo(data);
+			})
+			.catch(() => {
+				/* optional info, ignore network errors */
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	async function copyValue(key: string, value: string, label: string) {
+		try {
+			await navigator.clipboard.writeText(value);
+			setCopiedKey(key);
+			toast.success(`${label} copiado.`);
+			window.setTimeout(() => {
+				setCopiedKey((current) => (current === key ? null : current));
+			}, 1500);
+		} catch {
+			toast.error("No se pudo copiar al portapapeles.");
+		}
+	}
 	const [submitted, setSubmitted] = useState<RegistrationSubmittedOut | null>(null);
 
 	const parsedTrucks = useMemo(() => {
@@ -457,32 +552,124 @@ export function RegisterForm() {
 					</div>
 
 					{/* Payment details (only for PAID) */}
-					{planType === "PAID" ? (
-						<div className="space-y-3 rounded-lg border bg-muted/20 p-4">
-							<div className="flex items-center gap-1.5 font-medium text-sm">
-								<CreditCardIcon className="size-4 text-primary" />
-								4. Datos del pago (${monthlyUsd} USD)
-							</div>
-							<div className="grid gap-3 sm:grid-cols-2">
-								<div className="space-y-1.5">
-									<label className="text-xs font-medium" htmlFor="reg-method">
-										Método de pago *
-									</label>
-									<select
-										className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-										id="reg-method"
-										onChange={(e) =>
-											setPaymentMethod(e.target.value as PaymentMethod)
-										}
-										value={paymentMethod}
-									>
-										{(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((m) => (
-											<option key={m} value={m}>
-												{PAYMENT_LABELS[m]}
-											</option>
-										))}
-									</select>
+					{planType === "PAID" ? (() => {
+						const paymentRows = buildPaymentRows(paymentMethod, paymentInfo);
+						const methodLabel = PAYMENT_LABELS[paymentMethod];
+						const askPaymentWaUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+							`Hola, quiero los datos de ${methodLabel} para pagar $${monthlyUsd} USD de Rutiva (${parsedTrucks} camiones).`,
+						)}`;
+						return (
+							<div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<div className="flex items-center gap-1.5 font-medium text-sm">
+										<CreditCardIcon className="size-4 text-primary" />
+										4. Datos del pago (${monthlyUsd} USD)
+									</div>
+									<span className="text-[11px] text-muted-foreground">
+										Elige tu método y reporta la referencia
+									</span>
 								</div>
+
+								{/* Method selector pills */}
+								<div className="grid grid-cols-3 gap-2">
+									{(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((m) => {
+										const active = paymentMethod === m;
+										return (
+											<button
+												className={`rounded-lg border px-3 py-2 text-center text-xs font-medium transition-colors ${
+													active
+														? "border-primary bg-primary text-primary-foreground shadow-xs"
+														: "bg-background text-foreground hover:bg-muted/70"
+												}`}
+												key={m}
+												onClick={() => setPaymentMethod(m)}
+												type="button"
+											>
+												{PAYMENT_LABELS[m]}
+											</button>
+										);
+									})}
+								</div>
+
+								{/* Copyable account details card */}
+								{paymentRows.length > 0 ? (
+									<div className="space-y-2 rounded-lg border bg-background p-3.5">
+										<div className="flex items-center justify-between gap-2 border-b pb-2">
+											<span className="font-medium text-xs text-foreground">
+												Datos para {methodLabel} · <b className="text-primary">${monthlyUsd} USD</b>
+											</span>
+											<button
+												className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+												onClick={() => {
+													const allText = paymentRows
+														.map((r) => `${r.label}: ${r.value}`)
+														.join("\n");
+													void copyValue(`all-${paymentMethod}`, allText, "Datos de pago");
+												}}
+												type="button"
+											>
+												{copiedKey === `all-${paymentMethod}` ? (
+													<CheckIcon className="size-3.5 text-emerald-600" />
+												) : (
+													<CopyIcon className="size-3.5" />
+												)}
+												Copiar todo
+											</button>
+										</div>
+
+										<div className="divide-y">
+											{paymentRows.map((row) => (
+												<div
+													className="flex items-center justify-between gap-2 py-1.5 text-xs"
+													key={row.key}
+												>
+													<div className="min-w-0">
+														<span className="block text-[11px] text-muted-foreground">
+															{row.label}
+														</span>
+														<span className="block break-all font-mono font-medium text-foreground">
+															{row.value}
+														</span>
+													</div>
+													<button
+														aria-label={`Copiar ${row.label}`}
+														className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+														onClick={() => void copyValue(row.key, row.value, row.label)}
+														type="button"
+													>
+														{copiedKey === row.key ? (
+															<>
+																<CheckIcon className="size-3 text-emerald-600" />
+																Copiado
+															</>
+														) : (
+															<>
+																<CopyIcon className="size-3" />
+																Copiar
+															</>
+														)}
+													</button>
+												</div>
+											))}
+										</div>
+									</div>
+								) : (
+									<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-background/70 px-3.5 py-2.5 text-xs">
+										<span className="text-muted-foreground">
+											¿Aún no tienes los datos de <b className="text-foreground">{methodLabel}</b>?
+										</span>
+										<a
+											className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
+											href={askPaymentWaUrl}
+											rel="noreferrer"
+											target="_blank"
+										>
+											<MessageCircleIcon className="size-3.5" />
+											Solicitar datos por WhatsApp
+										</a>
+									</div>
+								)}
+
 								<div className="space-y-1.5">
 									<label className="text-xs font-medium" htmlFor="reg-ref">
 										Número de referencia / TxID *
@@ -490,26 +677,31 @@ export function RegisterForm() {
 									<Input
 										id="reg-ref"
 										onChange={(e) => setPaymentReference(e.target.value)}
-										placeholder="Ej. 00482910 o ID de Binance"
+										placeholder={
+											paymentMethod === "BINANCE"
+												? "Ej. Order ID o TxID de Binance"
+												: "Ej. 00482910 (últimos dígitos o referencia)"
+										}
 										required
 										value={paymentReference}
 									/>
 								</div>
+
+								<div className="space-y-1.5">
+									<label className="text-xs font-medium" htmlFor="reg-notes">
+										Notas adicionales (opcional)
+									</label>
+									<Textarea
+										id="reg-notes"
+										onChange={(e) => setNotes(e.target.value)}
+										placeholder="Banco emisor, titular de la cuenta o cualquier observación…"
+										rows={2}
+										value={notes}
+									/>
+								</div>
 							</div>
-							<div className="space-y-1.5">
-								<label className="text-xs font-medium" htmlFor="reg-notes">
-									Notas adicionales (opcional)
-								</label>
-								<Textarea
-									id="reg-notes"
-									onChange={(e) => setNotes(e.target.value)}
-									placeholder="Banco emisor, titular de la cuenta o cualquier observación…"
-									rows={2}
-									value={notes}
-								/>
-							</div>
-						</div>
-					) : null}
+						);
+					})() : null}
 
 					{/* Terms checkbox */}
 					<label className="flex cursor-pointer items-start gap-2.5 text-xs text-muted-foreground">

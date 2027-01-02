@@ -1,6 +1,6 @@
 //! Public self-service endpoints (/api/v1/public/*) for prospective clients.
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
+use axum::{Json, Router, extract::State, http::StatusCode, routing::{get, post}};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -22,7 +22,116 @@ pub fn calculate_monthly_usd(max_trucks: i32) -> f64 {
 }
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/register", post(submit_registration))
+    Router::new()
+        .route("/register", post(submit_registration))
+        .route("/payment-info", get(get_payment_info))
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PagoMovilInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bank: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub holder: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TransferInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bank: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub holder: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BinanceInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pay_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wallet: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PaymentInfoOut {
+    pub pago_movil: Option<PagoMovilInfo>,
+    pub transferencia: Option<TransferInfo>,
+    pub binance: Option<BinanceInfo>,
+}
+
+fn non_empty(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+async fn get_payment_info(State(state): State<AppState>) -> Json<PaymentInfoOut> {
+    let s = &state.settings;
+
+    let pm_bank = non_empty(&s.payment_pago_movil_bank);
+    let pm_phone = non_empty(&s.payment_pago_movil_phone);
+    let pm_id = non_empty(&s.payment_pago_movil_id);
+    let pm_holder = non_empty(&s.payment_pago_movil_holder);
+    let pago_movil = if pm_bank.is_some() || pm_phone.is_some() || pm_id.is_some() {
+        Some(PagoMovilInfo {
+            bank: pm_bank,
+            phone: pm_phone,
+            id: pm_id,
+            holder: pm_holder,
+        })
+    } else {
+        None
+    };
+
+    let tr_bank = non_empty(&s.payment_transfer_bank);
+    let tr_account = non_empty(&s.payment_transfer_account);
+    let tr_id = non_empty(&s.payment_transfer_id);
+    let tr_holder = non_empty(&s.payment_transfer_holder);
+    let transferencia = if tr_bank.is_some() || tr_account.is_some() || tr_id.is_some() {
+        Some(TransferInfo {
+            bank: tr_bank,
+            account: tr_account,
+            id: tr_id,
+            holder: tr_holder,
+        })
+    } else {
+        None
+    };
+
+    let bn_pay_id = non_empty(&s.payment_binance_pay_id);
+    let bn_email = non_empty(&s.payment_binance_email);
+    let bn_wallet = non_empty(&s.payment_binance_wallet);
+    let bn_network = non_empty(&s.payment_binance_network);
+    let binance = if bn_pay_id.is_some() || bn_email.is_some() || bn_wallet.is_some() {
+        Some(BinanceInfo {
+            pay_id: bn_pay_id,
+            email: bn_email,
+            wallet: bn_wallet,
+            network: bn_network,
+        })
+    } else {
+        None
+    };
+
+    Json(PaymentInfoOut {
+        pago_movil,
+        transferencia,
+        binance,
+    })
 }
 
 #[derive(Debug, Clone, Deserialize)]

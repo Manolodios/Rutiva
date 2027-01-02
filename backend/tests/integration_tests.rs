@@ -1988,5 +1988,49 @@ async fn self_service_registration_and_approval_flow() {
     assert_eq!(json_body(&body)["code"], "REQUEST_ALREADY_PROCESSED");
 }
 
+#[tokio::test]
+async fn public_payment_info_reflects_configured_methods() {
+    // 1. Default settings: all payment methods are null
+    let env_empty = setup_tenant(Settings::default()).await;
+    let (st, _, body) = send(
+        &env_empty.app,
+        Method::GET,
+        "/api/v1/public/payment-info",
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let empty = json_body(&body);
+    assert!(empty["pago_movil"].is_null());
+    assert!(empty["transferencia"].is_null());
+    assert!(empty["binance"].is_null());
+
+    // 2. Configured settings: returns only configured methods and non-empty fields
+    let mut settings = Settings::default();
+    settings.payment_pago_movil_bank = "Banesco (0134)".to_string();
+    settings.payment_pago_movil_phone = "0412-1640277".to_string();
+    settings.payment_pago_movil_id = "V-12345678".to_string();
+    settings.payment_binance_pay_id = "987654321".to_string();
+
+    let env_cfg = setup_tenant(settings).await;
+    let (st, _, body) = send(
+        &env_cfg.app,
+        Method::GET,
+        "/api/v1/public/payment-info",
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let cfg = json_body(&body);
+    assert_eq!(cfg["pago_movil"]["bank"], "Banesco (0134)");
+    assert_eq!(cfg["pago_movil"]["phone"], "0412-1640277");
+    assert_eq!(cfg["pago_movil"]["id"], "V-12345678");
+    assert!(cfg["pago_movil"].get("holder").is_none());
+    assert!(cfg["transferencia"].is_null());
+    assert_eq!(cfg["binance"]["pay_id"], "987654321");
+}
+
 
 

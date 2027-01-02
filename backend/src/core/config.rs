@@ -52,6 +52,22 @@ pub struct Settings {
     pub seed_demo_data: bool,
     pub demo_auto_refresh: bool,
     pub demo_read_only: bool,
+
+    // Optional public payment instructions shown in the registration planilla (#/registro).
+    pub payment_pago_movil_bank: String,
+    pub payment_pago_movil_phone: String,
+    pub payment_pago_movil_id: String,
+    pub payment_pago_movil_holder: String,
+
+    pub payment_transfer_bank: String,
+    pub payment_transfer_account: String,
+    pub payment_transfer_id: String,
+    pub payment_transfer_holder: String,
+
+    pub payment_binance_pay_id: String,
+    pub payment_binance_email: String,
+    pub payment_binance_wallet: String,
+    pub payment_binance_network: String,
 }
 
 impl Default for Settings {
@@ -90,6 +106,18 @@ impl Default for Settings {
             seed_demo_data: true,
             demo_auto_refresh: true,
             demo_read_only: false,
+            payment_pago_movil_bank: String::new(),
+            payment_pago_movil_phone: String::new(),
+            payment_pago_movil_id: String::new(),
+            payment_pago_movil_holder: String::new(),
+            payment_transfer_bank: String::new(),
+            payment_transfer_account: String::new(),
+            payment_transfer_id: String::new(),
+            payment_transfer_holder: String::new(),
+            payment_binance_pay_id: String::new(),
+            payment_binance_email: String::new(),
+            payment_binance_wallet: String::new(),
+            payment_binance_network: String::new(),
         }
     }
 }
@@ -184,6 +212,54 @@ impl Settings {
             seed_demo_data: env_bool("SEED_DEMO_DATA", defaults.seed_demo_data),
             demo_auto_refresh: env_bool("DEMO_AUTO_REFRESH", defaults.demo_auto_refresh),
             demo_read_only: env_bool("DEMO_READ_ONLY", defaults.demo_read_only),
+            payment_pago_movil_bank: env_str_allow_empty(
+                "PAYMENT_PAGO_MOVIL_BANK",
+                &defaults.payment_pago_movil_bank,
+            ),
+            payment_pago_movil_phone: env_str_allow_empty(
+                "PAYMENT_PAGO_MOVIL_PHONE",
+                &defaults.payment_pago_movil_phone,
+            ),
+            payment_pago_movil_id: env_str_allow_empty(
+                "PAYMENT_PAGO_MOVIL_ID",
+                &defaults.payment_pago_movil_id,
+            ),
+            payment_pago_movil_holder: env_str_allow_empty(
+                "PAYMENT_PAGO_MOVIL_HOLDER",
+                &defaults.payment_pago_movil_holder,
+            ),
+            payment_transfer_bank: env_str_allow_empty(
+                "PAYMENT_TRANSFER_BANK",
+                &defaults.payment_transfer_bank,
+            ),
+            payment_transfer_account: env_str_allow_empty(
+                "PAYMENT_TRANSFER_ACCOUNT",
+                &defaults.payment_transfer_account,
+            ),
+            payment_transfer_id: env_str_allow_empty(
+                "PAYMENT_TRANSFER_ID",
+                &defaults.payment_transfer_id,
+            ),
+            payment_transfer_holder: env_str_allow_empty(
+                "PAYMENT_TRANSFER_HOLDER",
+                &defaults.payment_transfer_holder,
+            ),
+            payment_binance_pay_id: env_str_allow_empty(
+                "PAYMENT_BINANCE_PAY_ID",
+                &defaults.payment_binance_pay_id,
+            ),
+            payment_binance_email: env_str_allow_empty(
+                "PAYMENT_BINANCE_EMAIL",
+                &defaults.payment_binance_email,
+            ),
+            payment_binance_wallet: env_str_allow_empty(
+                "PAYMENT_BINANCE_WALLET",
+                &defaults.payment_binance_wallet,
+            ),
+            payment_binance_network: env_str_allow_empty(
+                "PAYMENT_BINANCE_NETWORK",
+                &defaults.payment_binance_network,
+            ),
         };
         settings.validate()?;
         Ok(settings)
