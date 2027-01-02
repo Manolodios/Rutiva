@@ -95,6 +95,7 @@ class ManifestProduct {
     required this.description,
     required this.unit,
     required this.weight,
+    this.handlingTag,
   });
 
   factory ManifestProduct.fromJson(Map<String, dynamic> json) =>
@@ -104,6 +105,9 @@ class ManifestProduct {
         description: (json['description'] ?? '') as String,
         unit: (json['unit'] ?? '') as String,
         weight: ((json['weight'] as num?) ?? 0).toDouble(),
+        handlingTag: (json['handling_tag'] as String?)?.trim().isEmpty == true
+            ? null
+            : (json['handling_tag'] as String?),
       );
 
   final String id;
@@ -111,6 +115,7 @@ class ManifestProduct {
   final String description;
   final String unit;
   final double weight;
+  final String? handlingTag; // FRAGILE | HEAVY | COLD | DELICATE
 }
 
 class ManifestItem {
@@ -123,6 +128,9 @@ class ManifestItem {
     required this.rejectionReason,
     required this.lastScanAt,
     required this.product,
+    this.destinationLabel,
+    this.destinationLat,
+    this.destinationLng,
   });
 
   factory ManifestItem.fromJson(Map<String, dynamic> json) => ManifestItem(
@@ -132,6 +140,12 @@ class ManifestItem {
         deliveredQuantity: ((json['delivered_quantity'] as num?) ?? 0).toInt(),
         returnRequired: json['return_required'] == true,
         rejectionReason: json['rejection_reason'] as String?,
+        destinationLabel:
+            (json['destination_label'] as String?)?.trim().isEmpty == true
+                ? null
+                : (json['destination_label'] as String?),
+        destinationLat: (json['destination_lat'] as num?)?.toDouble(),
+        destinationLng: (json['destination_lng'] as num?)?.toDouble(),
         lastScanAt: json['last_scan_at'] as String?,
         product: ManifestProduct.fromJson(
           (json['product'] as Map<String, dynamic>?) ?? const {},
@@ -144,12 +158,18 @@ class ManifestItem {
   final int deliveredQuantity;
   final bool returnRequired;
   final String? rejectionReason;
+  final String? destinationLabel;
+  final double? destinationLat;
+  final double? destinationLng;
   final String? lastScanAt;
   final ManifestProduct product;
 
   bool get isDelivered => status == 'DELIVERED';
   bool get isRejected => status == 'REJECTED';
   bool get isPending => !isDelivered && !isRejected;
+  bool get hasDestination =>
+      (destinationLat != null && destinationLng != null) ||
+      (destinationLabel != null && destinationLabel!.trim().isNotEmpty);
 }
 
 class ManifestData {

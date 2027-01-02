@@ -17,7 +17,9 @@ use crate::api::deps::ActiveStaffUser;
 use crate::core::geo::utcnow;
 use crate::db::{DbParam, DbPool, DbRow, in_placeholders};
 use crate::error::{AppError, JsonBody, PathParam, QueryParams};
-use crate::schemas::admin::{ImportResult, ProductCreate, ProductOut, ProductUpdate};
+use crate::schemas::admin::{
+    ImportResult, PatchField, ProductCreate, ProductOut, ProductUpdate, normalize_handling_tag,
+};
 use crate::services::imports::{self, ImportErr};
 use crate::services::qrpdf::{QrLabelItem, generate_qr_label_sheet, qr_png_bytes};
 
@@ -43,6 +45,7 @@ fn product_out(r: &DbRow) -> ProductOut {
         description: r.get_str("description"),
         unit: r.get_str("unit"),
         weight: r.get_f64("weight"),
+        handling_tag: r.get_opt_str("handling_tag"),
         is_active: r.get_bool("is_active"),
         created_at: r.get_datetime("created_at"),
     }
@@ -55,7 +58,7 @@ async fn get_tenant_product(
 ) -> Result<ProductOut, AppError> {
     let row = db
         .fetch_optional(
-            "SELECT id, barcode_qr, description, unit, weight, is_active, created_at
+            "SELECT id, barcode_qr, description, unit, weight, handling_tag, is_active, created_at
              FROM products WHERE id = $1 AND company_id = $2",
             &[DbParam::Uuid(product_id), DbParam::Uuid(company_id)],
         )
@@ -94,7 +97,7 @@ async fn list_products(
 
     let include_inactive = q.include_inactive.unwrap_or(false);
     let mut sql = String::from(
-        "SELECT id, barcode_qr, description, unit, weight, is_active, created_at
+        "SELECT id, barcode_qr, description, unit, weight, handling_tag, is_active, created_at
          FROM products WHERE company_id = $1",
     );
     let mut params = vec![DbParam::Uuid(user.company_id)];
@@ -158,13 +161,15 @@ async fn create_product(
         .take(20)
         .collect();
 
+    let handling_tag = normalize_handling_tag(payload.handling_tag.as_deref())?;
+
     state
         .db
         .execute(
             "INSERT INTO products (
-                id, company_id, barcode_qr, description, unit, weight,
+                id, company_id, barcode_qr, description, unit, weight, handling_tag,
                 is_active, created_at, updated_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
             &[
                 DbParam::Uuid(id),
                 DbParam::Uuid(user.company_id),
@@ -172,6 +177,7 @@ async fn create_product(
                 DbParam::Text(desc.clone()),
                 DbParam::Text(unit.clone()),
                 DbParam::Decimal(payload.weight),
+                DbParam::OptText(handling_tag.clone()),
                 DbParam::Bool(true),
                 DbParam::DateTime(now),
                 DbParam::DateTime(now),
@@ -187,6 +193,7 @@ async fn create_product(
             description: desc,
             unit,
             weight: payload.weight,
+            handling_tag,
             is_active: true,
             created_at: now,
         }),
@@ -234,6 +241,13 @@ async fn update_product(
     if let Some(w) = payload.weight {
         prod.weight = w;
     }
+    match &payload.handling_tag {
+        PatchField::Missing => {}
+        PatchField::Null => prod.handling_tag = None,
+        PatchField::Value(tag) => {
+            prod.handling_tag = normalize_handling_tag(Some(tag.as_str()))?;
+        }
+    }
     if let Some(active) = payload.is_active {
         prod.is_active = active;
     }
@@ -243,13 +257,14 @@ async fn update_product(
         .execute(
             "UPDATE products
              SET barcode_qr = $1, description = $2, unit = $3, weight = $4,
-                 is_active = $5, updated_at = $6
-             WHERE id = $7",
+                 handling_tag = $5, is_active = $6, updated_at = $7
+             WHERE id = $8",
             &[
                 DbParam::Text(prod.barcode_qr.clone()),
                 DbParam::Text(prod.description.clone()),
                 DbParam::Text(prod.unit.clone()),
                 DbParam::Decimal(prod.weight),
+                DbParam::OptText(prod.handling_tag.clone()),
                 DbParam::Bool(prod.is_active),
                 DbParam::DateTime(utcnow()),
                 DbParam::Uuid(product_id),

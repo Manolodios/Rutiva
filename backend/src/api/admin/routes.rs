@@ -355,7 +355,9 @@ async fn load_route_full(
         .fetch_all(
             "SELECT rd.id, rd.status, rd.assigned_quantity, rd.delivered_quantity,
                     rd.return_required, rd.rejection_reason,
-                    p.id AS product_id, p.barcode_qr, p.description, p.unit, p.weight
+                    rd.destination_label, rd.destination_lat, rd.destination_lng,
+                    p.id AS product_id, p.barcode_qr, p.description, p.unit, p.weight,
+                    p.handling_tag
              FROM route_details rd
              JOIN products p ON p.id = rd.product_id
              WHERE rd.route_id = $1
@@ -425,12 +427,16 @@ async fn load_route_full(
                     description: d.get_str("description"),
                     unit: d.get_str("unit"),
                     weight: d.get_f64("weight"),
+                    handling_tag: d.get_opt_str("handling_tag"),
                 },
                 status: DetailStatus::from_db(&d.get_str("status")),
                 assigned_quantity: d.get_i32("assigned_quantity"),
                 delivered_quantity: d.get_i32("delivered_quantity"),
                 return_required: d.get_bool("return_required"),
                 rejection_reason: d.get_opt_str("rejection_reason"),
+                destination_label: d.get_opt_str("destination_label"),
+                destination_lat: d.get_opt_f64("destination_lat"),
+                destination_lng: d.get_opt_f64("destination_lng"),
                 last_scan_at: last_scan.get(&did).copied(),
                 pod_signature_url: pod_signature.get(&did).cloned(),
                 pod_photo_url: pod_photo.get(&did).cloned(),
@@ -529,11 +535,52 @@ async fn bulk_assign(
 
     let now = utcnow();
     for item in &payload.items {
+        let dest_label = item
+            .destination_label
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        let mut dest_lat = item.destination_lat;
+        let mut dest_lng = item.destination_lng;
+
+        // If office entered a destination/client name without coordinates,
+        // automatically reuse the GPS pin captured on a previous delivery to that destination.
+        if dest_lat.is_none()
+            && dest_lng.is_none()
+            && let Some(label) = &dest_label
+            && let Some(prev) = tx
+                .fetch_optional(
+                    "SELECT destination_lat, destination_lng
+                     FROM route_details
+                     WHERE company_id = $1
+                       AND LOWER(destination_label) = LOWER($2)
+                       AND destination_lat IS NOT NULL
+                       AND destination_lng IS NOT NULL
+                     ORDER BY updated_at DESC
+                     LIMIT 1",
+                    &[DbParam::Uuid(user.company_id), DbParam::Text(label.clone())],
+                )
+                .await?
+        {
+            dest_lat = prev.get_opt_f64("destination_lat");
+            dest_lng = prev.get_opt_f64("destination_lng");
+        }
+
         if let Some(&detail_id) = existing.get(&item.product_id) {
             tx.execute(
-                "UPDATE route_details SET assigned_quantity = $1, updated_at = $2 WHERE id = $3",
+                "UPDATE route_details
+                 SET assigned_quantity = $1,
+                     destination_label = COALESCE($2, destination_label),
+                     destination_lat = COALESCE($3, destination_lat),
+                     destination_lng = COALESCE($4, destination_lng),
+                     updated_at = $5
+                 WHERE id = $6",
                 &[
                     DbParam::I32(item.assigned_quantity),
+                    DbParam::OptText(dest_label),
+                    DbParam::OptF64(dest_lat),
+                    DbParam::OptF64(dest_lng),
                     DbParam::DateTime(now),
                     DbParam::Uuid(detail_id),
                 ],
@@ -544,8 +591,10 @@ async fn bulk_assign(
             tx.execute(
                 "INSERT INTO route_details (
                     id, company_id, route_id, product_id, assigned_quantity, delivered_quantity,
-                    status, return_required, rejection_reason, created_at, updated_at
-                ) VALUES ($1, $2, $3, $4, $5, 0, 'IN_TRUCK', $6, $7, $8, $9)",
+                    status, return_required, rejection_reason,
+                    destination_label, destination_lat, destination_lng,
+                    created_at, updated_at
+                ) VALUES ($1, $2, $3, $4, $5, 0, 'IN_TRUCK', $6, $7, $8, $9, $10, $11, $12)",
                 &[
                     DbParam::Uuid(detail_id),
                     DbParam::Uuid(user.company_id),
@@ -554,6 +603,9 @@ async fn bulk_assign(
                     DbParam::I32(item.assigned_quantity),
                     DbParam::Bool(false),
                     DbParam::OptText(None),
+                    DbParam::OptText(dest_label),
+                    DbParam::OptF64(dest_lat),
+                    DbParam::OptF64(dest_lng),
                     DbParam::DateTime(now),
                     DbParam::DateTime(now),
                 ],

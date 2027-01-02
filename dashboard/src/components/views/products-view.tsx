@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { DataCard, PageHeader } from "@/components/page-header";
 import { PaginationFooter } from "@/components/pagination-footer";
-import { ActiveBadge } from "@/components/views/status-badge";
+import { ActiveBadge, HandlingTagBadge } from "@/components/views/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -22,6 +22,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Table,
@@ -293,6 +300,7 @@ export function ProductsView() {
 									</TableCell>
 									<TableCell className="font-medium">
 										{product.description}
+										<HandlingTagBadge tag={product.handling_tag} />
 									</TableCell>
 									<TableCell>{product.unit}</TableCell>
 									<TableCell className="text-right tabular-nums">
@@ -351,6 +359,8 @@ export function ProductsView() {
 	);
 }
 
+const HANDLING_NONE = "__none__";
+
 function ProductEditorDialog({
 	open,
 	onOpenChange,
@@ -367,6 +377,7 @@ function ProductEditorDialog({
 	const [description, setDescription] = useState("");
 	const [unit, setUnit] = useState("UNIT");
 	const [weight, setWeight] = useState("0");
+	const [handlingTag, setHandlingTag] = useState<string>(HANDLING_NONE);
 	const [active, setActive] = useState(true);
 	const [saving, setSaving] = useState(false);
 
@@ -376,6 +387,7 @@ function ProductEditorDialog({
 		setDescription(product?.description ?? "");
 		setUnit(product?.unit ?? "UNIT");
 		setWeight(String(product?.weight ?? 0));
+		setHandlingTag(product?.handling_tag ?? HANDLING_NONE);
 		setActive(product?.is_active ?? true);
 	}, [open, product]);
 
@@ -385,6 +397,7 @@ function ProductEditorDialog({
 			description: description.trim(),
 			unit: unit.trim() || "UNIT",
 			weight: Number.parseFloat(weight || "0"),
+			handling_tag: handlingTag === HANDLING_NONE ? null : handlingTag,
 		};
 		if (!payload.barcode_qr || !payload.description) {
 			toast.error("Código y descripción son obligatorios");
@@ -461,8 +474,23 @@ function ProductEditorDialog({
 							value={weight}
 						/>
 					</div>
+					<div className="grid gap-1.5">
+						<Label htmlFor="f-handling">Etiqueta de manejo</Label>
+						<Select onValueChange={setHandlingTag} value={handlingTag}>
+							<SelectTrigger className="w-full" id="f-handling">
+								<SelectValue placeholder="Normal (sin etiqueta)" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={HANDLING_NONE}>Normal (sin etiqueta)</SelectItem>
+								<SelectItem value="FRAGILE">FRÁGIL (vidrio / delicado)</SelectItem>
+								<SelectItem value="HEAVY">PESADO (2 personas / equipo)</SelectItem>
+								<SelectItem value="COLD">CADENA DE FRÍO</SelectItem>
+								<SelectItem value="DELICATE">NO APILAR</SelectItem>
+							</SelectContent>
+						</Select>
+					</div>
 					{isNew ? null : (
-						<div className="flex items-end">
+						<div className="flex items-end sm:col-span-2">
 							<label className="flex items-center gap-2 text-sm">
 								<Checkbox
 									checked={active}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	DownloadIcon,
+	MapPinIcon,
 	PaperclipIcon,
 	PlusIcon,
 	RocketIcon,
@@ -10,7 +11,11 @@ import {
 } from "lucide-react";
 import { DataCard, PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/views/confirm-dialog";
-import { DetailStatusBadge, RouteStatusBadge } from "@/components/views/status-badge";
+import {
+	DetailStatusBadge,
+	HandlingTagBadge,
+	RouteStatusBadge,
+} from "@/components/views/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -412,6 +417,8 @@ function ManifestDialog({
 	const [loading, setLoading] = useState(false);
 	const [productId, setProductId] = useState("");
 	const [quantity, setQuantity] = useState("1");
+	const [destinationLabel, setDestinationLabel] = useState("");
+	const [destinationCoords, setDestinationCoords] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [importing, setImporting] = useState(false);
 	const [evidence, setEvidence] = useState<RouteDetailItem | null>(null);
@@ -442,6 +449,8 @@ function ManifestDialog({
 		}
 		setProductId("");
 		setQuantity("1");
+		setDestinationLabel("");
+		setDestinationCoords("");
 		void load();
 	}, [open, load]);
 
@@ -460,15 +469,50 @@ function ManifestDialog({
 			toast.error("La cantidad debe ser mayor o igual a 1");
 			return;
 		}
+		let destination_lat: number | null = null;
+		let destination_lng: number | null = null;
+		const rawCoords = destinationCoords.trim();
+		if (rawCoords) {
+			const parts = rawCoords.split(/[,\s]+/).filter(Boolean);
+			const lat = Number.parseFloat(parts[0] ?? "");
+			const lng = Number.parseFloat(parts[1] ?? "");
+			if (
+				parts.length !== 2 ||
+				!Number.isFinite(lat) ||
+				!Number.isFinite(lng) ||
+				lat < -90 ||
+				lat > 90 ||
+				lng < -180 ||
+				lng > 180
+			) {
+				toast.error("Coordenadas inválidas. Ejemplo: 10.3990, -71.4360");
+				return;
+			}
+			destination_lat = lat;
+			destination_lng = lng;
+		}
+
 		setBusy(true);
 		try {
 			await api(`/api/v1/admin/routes/${routeId}/details`, {
 				method: "POST",
-				body: { items: [{ product_id: productId, assigned_quantity: qty }] },
+				body: {
+					items: [
+						{
+							product_id: productId,
+							assigned_quantity: qty,
+							destination_label: destinationLabel.trim() || null,
+							destination_lat,
+							destination_lng,
+						},
+					],
+				},
 			});
 			toast.success("Producto agregado al manifiesto");
 			setProductId("");
 			setQuantity("1");
+			setDestinationLabel("");
+			setDestinationCoords("");
 			await refresh();
 		} catch (err) {
 			toast.error(errorMessage(err));
@@ -609,8 +653,8 @@ function ManifestDialog({
 
 						{pending ? (
 							<DataCard title="Cargar productos (bodega)">
-								<div className="flex flex-wrap items-end gap-2 p-3">
-									<div className="grid min-w-[240px] flex-1 gap-1.5">
+								<div className="grid gap-2 p-3 sm:grid-cols-12 sm:items-end">
+									<div className="grid gap-1.5 sm:col-span-5">
 										<Label className="text-muted-foreground text-xs" htmlFor="add-product">
 											Producto
 										</Label>
@@ -627,7 +671,7 @@ function ManifestDialog({
 											</SelectContent>
 										</Select>
 									</div>
-									<div className="grid w-28 gap-1.5">
+									<div className="grid gap-1.5 sm:col-span-2">
 										<Label className="text-muted-foreground text-xs" htmlFor="add-qty">
 											Cantidad
 										</Label>
@@ -639,9 +683,38 @@ function ManifestDialog({
 											value={quantity}
 										/>
 									</div>
-									<Button disabled={busy || !productId} onClick={() => void addLine()}>
-										<PlusIcon /> Agregar
-									</Button>
+									<div className="grid gap-1.5 sm:col-span-3">
+										<Label className="text-muted-foreground text-xs" htmlFor="add-dest">
+											Destino / Cliente (opcional)
+										</Label>
+										<Input
+											id="add-dest"
+											onChange={(event) => setDestinationLabel(event.target.value)}
+											placeholder="Abasto La Esquina"
+											value={destinationLabel}
+										/>
+									</div>
+									<div className="grid gap-1.5 sm:col-span-2">
+										<Button
+											className="w-full"
+											disabled={busy || !productId}
+											onClick={() => void addLine()}
+										>
+											<PlusIcon /> Agregar
+										</Button>
+									</div>
+									<div className="grid gap-1.5 sm:col-span-5">
+										<Label className="text-muted-foreground text-xs" htmlFor="add-coords">
+											GPS destino opcional (lat, lng — si se omite, se guarda solo al entregar)
+										</Label>
+										<Input
+											className="font-mono text-xs"
+											id="add-coords"
+											onChange={(event) => setDestinationCoords(event.target.value)}
+											placeholder="10.3990, -71.4360"
+											value={destinationCoords}
+										/>
+									</div>
 								</div>
 								<p className="px-3 pb-3 text-muted-foreground text-xs">
 									Importación CSV o Excel (.xlsx): columnas{" "}
@@ -668,14 +741,36 @@ function ManifestDialog({
 									{route.details.map((detail) => (
 										<TableRow key={detail.id}>
 											<TableCell className="ps-4 font-medium">
-												{detail.product.description}
-												{detail.return_required ? (
-													<Badge
-														className="ms-2 border-amber-300 text-amber-700 dark:text-amber-300"
-														variant="outline"
-													>
-														Reingreso
-													</Badge>
+												<div>
+													{detail.product.description}
+													<HandlingTagBadge tag={detail.product.handling_tag} />
+													{detail.return_required ? (
+														<Badge
+															className="ms-2 border-amber-300 text-amber-700 dark:text-amber-300"
+															variant="outline"
+														>
+															Reingreso
+														</Badge>
+													) : null}
+												</div>
+												{detail.destination_label ||
+												(detail.destination_lat != null &&
+													detail.destination_lng != null) ? (
+													<div className="mt-0.5 flex items-center gap-1.5 font-normal text-muted-foreground text-xs">
+														<MapPinIcon className="size-3 shrink-0" />
+														<span>{detail.destination_label ?? "Pin GPS guardado"}</span>
+														{detail.destination_lat != null &&
+														detail.destination_lng != null ? (
+															<a
+																className="text-primary underline-offset-2 hover:underline"
+																href={`https://www.google.com/maps/search/?api=1&query=${detail.destination_lat},${detail.destination_lng}`}
+																rel="noreferrer"
+																target="_blank"
+															>
+																Ver mapa
+															</a>
+														) : null}
+													</div>
 												) : null}
 											</TableCell>
 											<TableCell className="font-mono text-xs">

@@ -330,3 +330,107 @@ class StatPill extends StatelessWidget {
     );
   }
 }
+
+/// High-contrast visual band set by the office for special cargo handling
+/// (FRAGILE, HEAVY, COLD, DELICATE). Requires zero interaction from the driver.
+class HandlingTagBanner extends StatelessWidget {
+  const HandlingTagBanner({
+    super.key,
+    required this.tag,
+    this.compact = false,
+  });
+
+  final String? tag;
+  final bool compact;
+
+  static ({String shortLabel, String fullLabel, Color color, IconData icon})?
+      metaFor(String? raw) {
+    final normalized = raw?.trim().toUpperCase();
+    return switch (normalized) {
+      'FRAGILE' => (
+          shortLabel: 'FRÁGIL',
+          fullLabel: 'FRÁGIL — Manipular con cuidado',
+          color: const Color(0xFFDC2626),
+          icon: Icons.warning_amber_rounded,
+        ),
+      'HEAVY' => (
+          shortLabel: 'PESADO',
+          fullLabel: 'PESADO — Requiere 2 personas / equipo',
+          color: const Color(0xFF4338CA),
+          icon: Icons.fitness_center_rounded,
+        ),
+      'COLD' => (
+          shortLabel: 'FRÍO',
+          fullLabel: 'CADENA DE FRÍO — Mantener refrigerado',
+          color: const Color(0xFF0284C7),
+          icon: Icons.ac_unit_rounded,
+        ),
+      'DELICATE' => (
+          shortLabel: 'NO APILAR',
+          fullLabel: 'NO APILAR — No colocar peso encima',
+          color: const Color(0xFFD97706),
+          icon: Icons.layers_clear_rounded,
+        ),
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = metaFor(tag);
+    if (meta == null) return const SizedBox.shrink();
+
+    if (compact) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: meta.color,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(meta.icon, size: 13, color: Colors.white),
+            const SizedBox(width: 4),
+            Text(
+              meta.shortLabel,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: meta.color,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(meta.icon, size: 22, color: Colors.white),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              meta.fullLabel,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

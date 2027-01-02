@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../data/session_store.dart';
 import '../data/sync_engine.dart';
+import '../services/navigation_service.dart';
 import 'scan_screen.dart';
 import 'widgets.dart';
 
@@ -55,6 +56,7 @@ class _ManifestScreenState extends State<ManifestScreen> {
     String action, {
     required String? routeId,
     required String code,
+    String? handlingTag,
   }) async {
     final sync = widget.sync;
     if (sync == null) return;
@@ -66,10 +68,26 @@ class _ManifestScreenState extends State<ManifestScreen> {
           sync: sync,
           routeId: routeId,
           initialCode: code,
+          handlingTag: handlingTag,
         ),
       ),
     );
     if (mounted) _load();
+  }
+
+  Future<void> _openNavigation(ManifestItem item) async {
+    final opened = await NavigationService.openDirections(
+      lat: item.destinationLat,
+      lng: item.destinationLng,
+      label: item.destinationLabel ?? item.product.description,
+    );
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se encontró Google Maps ni Waze en este dispositivo.'),
+        ),
+      );
+    }
   }
 
   Future<void> _showItemActions(ManifestData manifest, ManifestItem item) async {
@@ -84,6 +102,10 @@ class _ManifestScreenState extends State<ManifestScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (item.product.handlingTag != null) ...[
+                HandlingTagBanner(tag: item.product.handlingTag),
+                const SizedBox(height: 12),
+              ],
               Text(
                 item.product.description,
                 style:
@@ -95,35 +117,109 @@ class _ManifestScreenState extends State<ManifestScreen> {
                 'Entregado ${item.deliveredQuantity}/${item.assignedQuantity}',
                 style: TextStyle(fontSize: 13, color: AppColors.muted(context)),
               ),
+              if (item.destinationLabel != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined,
+                        size: 16, color: AppColors.deliverBlue),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        item.destinationLabel!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const Divider(height: 20),
+              if (item.hasDestination) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _openNavigation(item);
+                    },
+                    icon: const Icon(Icons.navigation_rounded),
+                    label: const Text(
+                      'CÓMO LLEGAR (MAPS / WAZE)',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (canScan && !item.isDelivered) ...[
-                ListTile(
-                  leading: const Icon(Icons.check_circle_outline,
-                      color: AppColors.deliverBlue),
-                  title: const Text('Entregar este producto'),
-                  subtitle: const Text('Usa el código sin volver a escanear'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _openScan('DELIVER', routeId: manifest.routeId, code: code);
-                  },
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.loadGreen,
+                          minimumSize: const Size.fromHeight(54),
+                        ),
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _openScan(
+                            'DELIVER',
+                            routeId: manifest.routeId,
+                            code: code,
+                            handlingTag: item.product.handlingTag,
+                          );
+                        },
+                        icon: const Icon(Icons.check_circle_outline),
+                        label: const Text(
+                          'ENTREGAR',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.danger,
+                          minimumSize: const Size.fromHeight(54),
+                        ),
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _openScan(
+                            'REJECT',
+                            routeId: manifest.routeId,
+                            code: code,
+                            handlingTag: item.product.handlingTag,
+                          );
+                        },
+                        icon: const Icon(Icons.report_problem_outlined),
+                        label: const Text(
+                          'PROBLEMA',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                ListTile(
-                  leading: const Icon(Icons.cancel_outlined,
-                      color: AppColors.rejectOrange),
-                  title: const Text('Rechazar entrega'),
-                  subtitle: const Text('Registrar motivo y foto de evidencia'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _openScan('REJECT', routeId: manifest.routeId, code: code);
-                  },
-                ),
+                const SizedBox(height: 6),
                 ListTile(
                   leading: const Icon(Icons.local_shipping_outlined,
                       color: AppColors.loadGreen),
                   title: const Text('Cargar en camión'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _openScan('LOAD', routeId: manifest.routeId, code: code);
+                    _openScan(
+                      'LOAD',
+                      routeId: manifest.routeId,
+                      code: code,
+                      handlingTag: item.product.handlingTag,
+                    );
                   },
                 ),
               ],
@@ -293,6 +389,9 @@ class _ManifestScreenState extends State<ManifestScreen> {
                   _ManifestTile(
                     item: item,
                     onTap: () => _showItemActions(manifest, item),
+                    onNavigate: item.hasDestination
+                        ? () => _openNavigation(item)
+                        : null,
                   ),
               const SizedBox(height: 24),
             ],
@@ -304,10 +403,11 @@ class _ManifestScreenState extends State<ManifestScreen> {
 }
 
 class _ManifestTile extends StatelessWidget {
-  const _ManifestTile({required this.item, this.onTap});
+  const _ManifestTile({required this.item, this.onTap, this.onNavigate});
 
   final ManifestItem item;
   final VoidCallback? onTap;
+  final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context) {
@@ -321,46 +421,134 @@ class _ManifestTile extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ListTile(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: item.isPending
-              ? AppColors.warning.withAlpha(30)
-              : item.isDelivered
-                  ? AppColors.success.withAlpha(30)
-                  : AppColors.danger.withAlpha(30),
-          child: Icon(
-            item.isPending
-                ? Icons.inventory_2_outlined
-                : item.isDelivered
-                    ? Icons.check
-                    : Icons.close,
-            color: item.isPending
-                ? AppColors.warning
-                : item.isDelivered
-                    ? AppColors.success
-                    : AppColors.danger,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    backgroundColor: item.isPending
+                        ? AppColors.warning.withAlpha(30)
+                        : item.isDelivered
+                            ? AppColors.success.withAlpha(30)
+                            : AppColors.danger.withAlpha(30),
+                    child: Icon(
+                      item.isPending
+                          ? Icons.inventory_2_outlined
+                          : item.isDelivered
+                              ? Icons.check
+                              : Icons.close,
+                      color: item.isPending
+                          ? AppColors.warning
+                          : item.isDelivered
+                              ? AppColors.success
+                              : AppColors.danger,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (item.product.handlingTag != null) ...[
+                          HandlingTagBanner(
+                            tag: item.product.handlingTag,
+                            compact: true,
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        Text(
+                          item.product.description,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item.product.barcodeQr} · ${item.product.unit}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.muted(context),
+                          ),
+                        ),
+                        if (item.destinationLabel != null) ...[
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.location_on_outlined,
+                                size: 14,
+                                color: AppColors.deliverBlue,
+                              ),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: Text(
+                                  item.destinationLabel!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 3),
+                        Text(
+                          'Entregado ${item.deliveredQuantity} de ${item.assignedQuantity}'
+                          '${item.returnRequired ? ' · requiere devolución' : ''}'
+                          '${lastScan != null ? ' · último: $lastScan' : ''}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      StatusChip.itemStatus(item.status),
+                      if (onNavigate != null) ...[
+                        const SizedBox(height: 8),
+                        FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: onNavigate,
+                          icon: const Icon(Icons.navigation_rounded, size: 15),
+                          label: const Text(
+                            'Ir',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        title: Text(
-          item.product.description,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${item.product.barcodeQr} · ${item.product.unit}'),
-            const SizedBox(height: 2),
-            Text(
-              'Entregado ${item.deliveredQuantity} de ${item.assignedQuantity}'
-              '${item.returnRequired ? ' · requiere devolución' : ''}'
-              '${lastScan != null ? ' · último: $lastScan' : ''}',
-              style: TextStyle(fontSize: 12, color: AppColors.muted(context)),
-            ),
-          ],
-        ),
-        trailing: StatusChip.itemStatus(item.status),
-        isThreeLine: true,
       ),
     );
   }

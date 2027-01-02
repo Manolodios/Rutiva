@@ -545,13 +545,22 @@ pub async fn process_scan_tx(
             if delivered_quantity >= assigned_quantity {
                 detail_status = DetailStatus::Delivered;
             }
+            let has_real_coords = payload.latitude != 0.0 || payload.longitude != 0.0;
+            let opt_lat = has_real_coords.then_some(payload.latitude);
+            let opt_lng = has_real_coords.then_some(payload.longitude);
             tx.execute(
                 "UPDATE route_details
-                 SET delivered_quantity = $1, status = $2, updated_at = $3
-                 WHERE id = $4",
+                 SET delivered_quantity = $1,
+                     status = $2,
+                     destination_lat = COALESCE(destination_lat, $3),
+                     destination_lng = COALESCE(destination_lng, $4),
+                     updated_at = $5
+                 WHERE id = $6",
                 &[
                     DbParam::I32(delivered_quantity),
                     DbParam::Text(detail_status.as_str().to_string()),
+                    DbParam::OptF64(opt_lat),
+                    DbParam::OptF64(opt_lng),
                     DbParam::DateTime(now),
                     DbParam::Uuid(detail_id),
                 ],

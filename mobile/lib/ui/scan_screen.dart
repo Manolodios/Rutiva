@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/theme.dart';
@@ -10,21 +12,60 @@ import '../data/sync_engine.dart';
 import '../services/feedback.dart';
 import '../services/location_service.dart';
 import 'signature_screen.dart';
+import 'widgets.dart';
 
-const _rejectionReasons = <List<String>>[
-  ['DAMAGED', 'Producto averiado'],
+class _PrimaryIncident {
+  const _PrimaryIncident({
+    required this.code,
+    required this.label,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+  });
+
+  final String code;
+  final String label;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+}
+
+const _primaryIncidents = <_PrimaryIncident>[
+  _PrimaryIncident(
+    code: 'NO_ONE_HOME',
+    label: 'Local cerrado',
+    subtitle: 'Nadie recibe en el destino',
+    icon: Icons.store_mall_directory_outlined,
+    color: Color(0xFFD97706),
+  ),
+  _PrimaryIncident(
+    code: 'DAMAGED',
+    label: 'Dañado / Roto',
+    subtitle: 'Golpe, vidrio roto o avería',
+    icon: Icons.broken_image_outlined,
+    color: Color(0xFFDC2626),
+  ),
+  _PrimaryIncident(
+    code: 'CLIENT_REJECTED',
+    label: 'Rechazado',
+    subtitle: 'El cliente no quiso recibir',
+    icon: Icons.pan_tool_outlined,
+    color: Color(0xFFEA580C),
+  ),
+];
+
+const _secondaryIncidents = <List<String>>[
   ['WRONG_ITEM', 'Producto equivocado'],
-  ['CLIENT_REJECTED', 'Cliente no lo recibió'],
-  ['NO_ONE_HOME', 'Nadie en el domicilio'],
   ['ADDRESS_NOT_FOUND', 'Dirección no encontrada'],
   ['OTHER', 'Otro motivo'],
 ];
 
 class _RejectionChoice {
-  _RejectionChoice(this.code, this.notes);
+  _RejectionChoice(this.code, this.notes, this.photoBytes);
 
   final String code;
   final String? notes;
+  final Uint8List photoBytes;
 }
 
 /// Universal scanning screen for LOAD / DELIVER / REJECT actions.
@@ -39,6 +80,7 @@ class ScanScreen extends StatefulWidget {
     required this.sync,
     this.routeId,
     this.initialCode,
+    this.handlingTag,
   });
 
   final String action; // LOAD | DELIVER | REJECT
@@ -51,6 +93,10 @@ class ScanScreen extends StatefulWidget {
 
   /// Optional barcode/QR code pre-selected from the manifest list.
   final String? initialCode;
+
+  /// Optional special handling tag (`FRAGILE`, `HEAVY`, `COLD`, `DELICATE`)
+  /// shown as a high-contrast visual band without requiring driver interaction.
+  final String? handlingTag;
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -69,6 +115,7 @@ class _ScanScreenState extends State<ScanScreen> {
     ],
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
+  final ImagePicker _picker = ImagePicker();
 
   bool _busy = false;
   bool _torchOn = false;
@@ -76,6 +123,7 @@ class _ScanScreenState extends State<ScanScreen> {
   Color? _flash;
   String? _banner;
   bool _bannerOk = true;
+  String? _activeHandlingTag;
   ScanOutcome? _deliveryOutcome;
   String? _lastQr;
   DateTime _lastQrAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -85,6 +133,7 @@ class _ScanScreenState extends State<ScanScreen> {
   @override
   void initState() {
     super.initState();
+    _activeHandlingTag = widget.handlingTag;
     unawaited(LocationService.warmUp());
     final initial = widget.initialCode?.trim();
     if (initial != null && initial.isNotEmpty) {
@@ -107,7 +156,7 @@ class _ScanScreenState extends State<ScanScreen> {
       case 'LOAD':
         return 'CARGAR CAMIÓN';
       case 'REJECT':
-        return 'RECHAZAR ENTREGA';
+        return 'PROBLEMA / NO ENTREGADO';
       default:
         return 'ENTREGAR CLIENTE';
     }
@@ -146,6 +195,17 @@ class _ScanScreenState extends State<ScanScreen> {
     await _processQr(qr);
   }
 
+  Future<void> _resolveHandlingTagForQr(String qr) async {
+    final cached = await widget.repository.cachedManifest();
+    if (cached == null || !mounted) return;
+    for (final item in cached.items) {
+      if (item.product.barcodeQr == qr) {
+        setState(() => _activeHandlingTag = item.product.handlingTag);
+        return;
+      }
+    }
+  }
+
   Future<void> _processQr(String qr) async {
     if (_busy) return;
     setState(() {
@@ -153,6 +213,7 @@ class _ScanScreenState extends State<ScanScreen> {
       _banner = null;
       _deliveryOutcome = null;
     });
+    unawaited(_resolveHandlingTagForQr(qr));
     try {
       final location = await LocationService.capture();
 
@@ -168,8 +229,13 @@ class _ScanScreenState extends State<ScanScreen> {
           _lastQr = null; // allow immediate rescan when cancelled
           return;
         }
-        await _submit(qr, location,
-            reasonCode: choice.code, notes: choice.notes);
+        await _submit(
+          qr,
+          location,
+          reasonCode: choice.code,
+          notes: choice.notes,
+          incidentPhotoBytes: choice.photoBytes,
+        );
       } else {
         await _submit(qr, location);
       }
@@ -189,6 +255,7 @@ class _ScanScreenState extends State<ScanScreen> {
     ScanLocation location, {
     String? reasonCode,
     String? notes,
+    Uint8List? incidentPhotoBytes,
   }) async {
     try {
       final outcome = await widget.sync.submitScan(
@@ -199,12 +266,19 @@ class _ScanScreenState extends State<ScanScreen> {
         rejectionReason: reasonCode,
         rejectionNotes: notes,
       );
+      if (incidentPhotoBytes != null && incidentPhotoBytes.isNotEmpty) {
+        await widget.sync.attachPod(
+          scanUuid: outcome.scanUuid,
+          kind: 'photo',
+          bytes: incidentPhotoBytes,
+        );
+      }
       unawaited(FeedbackService.instance.success());
       if (!mounted) return;
 
       final label = switch (widget.action) {
         'LOAD' => 'CARGA CONFIRMADA',
-        'REJECT' => 'RECHAZO REGISTRADO',
+        'REJECT' => 'PROBLEMA REGISTRADO CON FOTO',
         _ => 'ENTREGA CONFIRMADA',
       };
       final product = outcome.productDescription != null
@@ -217,10 +291,7 @@ class _ScanScreenState extends State<ScanScreen> {
         _flash = AppColors.success;
         _bannerOk = true;
         _banner = '$label$product$duplicate$queued';
-        _deliveryOutcome =
-            (widget.action == 'DELIVER' || widget.action == 'REJECT')
-                ? outcome
-                : null;
+        _deliveryOutcome = widget.action == 'DELIVER' ? outcome : null;
       });
       _scheduleClear();
       _refreshManifestSilently();
@@ -285,60 +356,212 @@ class _ScanScreenState extends State<ScanScreen> {
     );
   }
 
+  Future<Uint8List?> _takeIncidentPhoto() async {
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 55,
+        maxWidth: 1280,
+        maxHeight: 1280,
+      );
+      if (photo == null) return null;
+      final bytes = await photo.readAsBytes();
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<_RejectionChoice?> _askRejection() async {
     final notesCtrl = TextEditingController();
-    final result = await showModalBottomSheet<String>(
+    String? selectedCode;
+    bool showMore = false;
+
+    selectedCode = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Motivo del rechazo',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.of(sheetContext).viewInsets.bottom + 16,
             ),
-            TextField(
-              controller: notesCtrl,
-              maxLength: 500,
-              decoration: const InputDecoration(
-                labelText: 'Notas (opcional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final reason in _rejectionReasons)
-                    ListTile(
-                      leading: const Icon(Icons.cancel_outlined,
-                          color: AppColors.rejectOrange),
-                      title: Text(reason[1]),
-                      onTap: () => Navigator.of(sheetContext).pop(reason[0]),
+                  const Text(
+                    '¿Cuál fue el problema?',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Toca una opción. Luego se abrirá la cámara para la foto obligatoria.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.muted(context),
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  for (final inc in _primaryIncidents)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Material(
+                        color: inc.color.withAlpha(22),
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () =>
+                              Navigator.of(sheetContext).pop(inc.code),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: inc.color.withAlpha(110),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: inc.color,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    inc.icon,
+                                    color: Colors.white,
+                                    size: 28,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        inc.label,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: inc.color,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        inc.subtitle,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: AppColors.muted(context),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.camera_alt_rounded,
+                                  color: inc.color,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        setSheetState(() => showMore = !showMore),
+                    icon: Icon(
+                      showMore ? Icons.expand_less : Icons.expand_more,
+                    ),
+                    label: const Text('Otros motivos o nota opcional'),
+                  ),
+                  if (showMore) ...[
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: notesCtrl,
+                      maxLength: 500,
+                      decoration: const InputDecoration(
+                        labelText: 'Nota (opcional)',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                    for (final reason in _secondaryIncidents)
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(
+                          Icons.report_outlined,
+                          color: AppColors.rejectOrange,
+                        ),
+                        title: Text(reason[1]),
+                        onTap: () => Navigator.of(sheetContext).pop(reason[0]),
+                      ),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-          ],
+          ),
         ),
       ),
     );
-    if (result == null) {
+
+    if (selectedCode == null || !mounted) {
       notesCtrl.dispose();
       return null;
     }
+
     final notes = notesCtrl.text.trim();
     notesCtrl.dispose();
-    return _RejectionChoice(result, notes.isEmpty ? null : notes);
+
+    // Mandatory evidence photo for incidents (closed storefront, broken item, etc.).
+    while (mounted) {
+      final bytes = await _takeIncidentPhoto();
+      if (bytes != null) {
+        return _RejectionChoice(
+          selectedCode,
+          notes.isEmpty ? null : notes,
+          bytes,
+        );
+      }
+      if (!mounted) return null;
+      final retry = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Foto obligatoria'),
+          content: const Text(
+            'Para registrar un problema o entrega fallida debe tomar una foto '
+            'de evidencia (local cerrado, producto dañado, etc.).',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              icon: const Icon(Icons.camera_alt_rounded),
+              label: const Text('Tomar foto'),
+            ),
+          ],
+        ),
+      );
+      if (retry != true) return null;
+    }
+    return null;
   }
 
   Future<void> _openManualEntry() async {
@@ -456,39 +679,49 @@ class _ScanScreenState extends State<ScanScreen> {
                 child: Container(color: _flash!.withAlpha(150)),
               ),
             ),
-          // Status banner
-          if (_banner != null)
+          // Top alerts (handling band + scan status banner)
+          if (_activeHandlingTag != null || _banner != null)
             Positioned(
               top: 12,
               left: 12,
               right: 12,
-              child: Material(
-                color: _bannerOk ? AppColors.success : AppColors.danger,
-                borderRadius: BorderRadius.circular(12),
-                elevation: 4,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _bannerOk
-                            ? Icons.check_circle_outline
-                            : Icons.error_outline,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _banner!,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_activeHandlingTag != null) ...[
+                    HandlingTagBanner(tag: _activeHandlingTag),
+                    if (_banner != null) const SizedBox(height: 8),
+                  ],
+                  if (_banner != null)
+                    Material(
+                      color: _bannerOk ? AppColors.success : AppColors.danger,
+                      borderRadius: BorderRadius.circular(12),
+                      elevation: 4,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _bannerOk
+                                  ? Icons.check_circle_outline
+                                  : Icons.error_outline,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _banner!,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                ],
               ),
             ),
           if (_busy && _banner == null)

@@ -24,6 +24,7 @@ const POSTGRES_DDL: &[&str] = &[
         description VARCHAR(300) NOT NULL,
         unit VARCHAR(20) NOT NULL,
         weight NUMERIC(10, 3) NOT NULL,
+        handling_tag VARCHAR(32),
         is_active BOOLEAN NOT NULL,
         id UUID NOT NULL,
         company_id UUID NOT NULL,
@@ -159,6 +160,9 @@ const POSTGRES_DDL: &[&str] = &[
         status VARCHAR(32) NOT NULL,
         return_required BOOLEAN NOT NULL,
         rejection_reason VARCHAR(40),
+        destination_label VARCHAR(200),
+        destination_lat DOUBLE PRECISION,
+        destination_lng DOUBLE PRECISION,
         id UUID NOT NULL,
         company_id UUID NOT NULL,
         created_at TIMESTAMP WITH TIME ZONE NOT NULL,
@@ -283,6 +287,7 @@ const SQLITE_DDL: &[&str] = &[
         description VARCHAR(300) NOT NULL,
         unit VARCHAR(20) NOT NULL,
         weight REAL NOT NULL,
+        handling_tag VARCHAR(32),
         is_active INTEGER NOT NULL,
         id TEXT NOT NULL PRIMARY KEY,
         company_id TEXT NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
@@ -397,6 +402,9 @@ const SQLITE_DDL: &[&str] = &[
         status VARCHAR(32) NOT NULL,
         return_required INTEGER NOT NULL,
         rejection_reason VARCHAR(40),
+        destination_label VARCHAR(200),
+        destination_lat REAL,
+        destination_lng REAL,
         id TEXT NOT NULL PRIMARY KEY,
         company_id TEXT NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
         created_at TEXT NOT NULL,
@@ -520,22 +528,50 @@ pub async fn create_tables(db: &DbPool) -> Result<(), sqlx::Error> {
                 return Err(err);
             }
         }
-        // Best-effort column widening for encrypted text columns on existing Postgres databases.
+        // Best-effort column widening & additive migrations on existing Postgres databases.
         for alter in [
             "ALTER TABLE routes ALTER COLUMN notes TYPE TEXT",
             "ALTER TABLE delivery_logs ALTER COLUMN rejection_notes TYPE TEXT",
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS handling_tag VARCHAR(32)",
+            "ALTER TABLE route_details ADD COLUMN IF NOT EXISTS destination_label VARCHAR(200)",
+            "ALTER TABLE route_details ADD COLUMN IF NOT EXISTS destination_lat DOUBLE PRECISION",
+            "ALTER TABLE route_details ADD COLUMN IF NOT EXISTS destination_lng DOUBLE PRECISION",
         ] {
             if let Err(err) = db.execute(alter, &[]).await {
-                tracing::warn!("Skipping column widening ({alter}): {err}");
+                tracing::warn!("Skipping column migration ({alter}): {err}");
             }
         }
     } else {
         for stmt in SQLITE_DDL {
             db.execute(stmt, &[]).await?;
         }
+        ensure_sqlite_columns(db).await?;
         migrate_legacy_sqlite_formats(db).await?;
     }
     tracing::info!("Tables ensured (12 tables).");
+    Ok(())
+}
+
+async fn ensure_sqlite_columns(db: &DbPool) -> Result<(), sqlx::Error> {
+    let additions: &[(&str, &str, &str)] = &[
+        ("products", "handling_tag", "VARCHAR(32)"),
+        ("route_details", "destination_label", "VARCHAR(200)"),
+        ("route_details", "destination_lat", "REAL"),
+        ("route_details", "destination_lng", "REAL"),
+    ];
+    for &(table, col, col_type) in additions {
+        let rows = db
+            .fetch_all(&format!("PRAGMA table_info({table})"), &[])
+            .await?;
+        let exists = rows.iter().any(|r| r.get_str("name") == col);
+        if !exists {
+            db.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN {col} {col_type}"),
+                &[],
+            )
+            .await?;
+        }
+    }
     Ok(())
 }
 

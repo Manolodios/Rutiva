@@ -53,7 +53,12 @@ class MainActivity : FlutterActivity() {
                 }
                 "openUrl" -> {
                     val raw = call.argument<String>("url")?.trim()
-                    if (raw == null || (!raw.startsWith("https://") && !raw.startsWith("http://"))) {
+                    val allowed = raw != null && (
+                        raw.startsWith("https://") ||
+                            raw.startsWith("http://") ||
+                            raw.startsWith("geo:")
+                    )
+                    if (!allowed) {
                         result.success(false)
                         return@setMethodCallHandler
                     }

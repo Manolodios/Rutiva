@@ -26,19 +26,19 @@ pub const DEMO_PENDING_LINES: usize = 6;
 const CABIMAS_LAT: f64 = 10.3990;
 const CABIMAS_LON: f64 = -71.4360;
 
-const DEMO_PRODUCTS: &[(&str, &str, &str, f64)] = &[
-    ("7592001000019", "Leche entera UHT 1L x12", "BOX", 12.500),
-    ("7592001000026", "Agua mineral 600 ml x24", "PACK", 14.400),
-    ("7592001000033", "Arroz premium 5 kg", "BAG", 5.000),
-    ("7592001000040", "Aceite de girasol 1L x15", "BOX", 13.900),
-    ("7592001000057", "Azúcar refinada 2.5 kg x10", "BAG", 2.500),
-    ("7592001000064", "Café molido 500 g x20", "BOX", 10.000),
-    ("7592001000071", "Galletas surtidas x30", "BOX", 6.300),
-    ("7592001000088", "Jabón de baño x48", "BOX", 8.700),
-    ("7592001000095", "Detergente en polvo 900 g x12", "BOX", 9.800),
-    ("7592001000101", "Harina de maíz precocida 1 kg x20", "BOX", 20.000),
-    ("7592001000118", "Papel higiénico x24 rollos", "PACK", 11.200),
-    ("7592001000125", "Atún en aceite 170 g x24", "BOX", 8.900),
+const DEMO_PRODUCTS: &[(&str, &str, &str, f64, Option<&str>)] = &[
+    ("7592001000019", "Leche entera UHT 1L x12", "BOX", 12.500, Some("COLD")),
+    ("7592001000026", "Agua mineral 600 ml x24", "PACK", 14.400, None),
+    ("7592001000033", "Arroz premium 5 kg", "BAG", 5.000, None),
+    ("7592001000040", "Aceite de girasol 1L x15", "BOX", 13.900, Some("FRAGILE")),
+    ("7592001000057", "Azúcar refinada 2.5 kg x10", "BAG", 2.500, None),
+    ("7592001000064", "Café molido 500 g x20", "BOX", 10.000, None),
+    ("7592001000071", "Galletas surtidas x30", "BOX", 6.300, Some("DELICATE")),
+    ("7592001000088", "Jabón de baño x48", "BOX", 8.700, None),
+    ("7592001000095", "Detergente en polvo 900 g x12", "BOX", 9.800, None),
+    ("7592001000101", "Harina de maíz precocida 1 kg x20", "BOX", 20.000, Some("HEAVY")),
+    ("7592001000118", "Papel higiénico x24 rollos", "PACK", 11.200, None),
+    ("7592001000125", "Atún en aceite 170 g x24", "BOX", 8.900, None),
 ];
 
 const DEMO_USERS: &[(&str, &str, &str, Role)] = &[
@@ -485,14 +485,16 @@ pub async fn seed_demo(db: &DbPool, tz_name: &str) -> Result<bool, sqlx::Error> 
     }
 
     let mut product_ids: Vec<Uuid> = Vec::with_capacity(DEMO_PRODUCTS.len());
-    for (idx, (barcode, description, unit, weight)) in DEMO_PRODUCTS.iter().enumerate() {
+    for (idx, (barcode, description, unit, weight, handling_tag)) in
+        DEMO_PRODUCTS.iter().enumerate()
+    {
         let pid = Uuid::new_v4();
         let ts = now + Duration::milliseconds(idx as i64);
         tx.execute(
             "INSERT INTO products (
-                id, company_id, barcode_qr, description, unit, weight,
+                id, company_id, barcode_qr, description, unit, weight, handling_tag,
                 is_active, created_at, updated_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
             &[
                 DbParam::Uuid(pid),
                 DbParam::Uuid(company_id),
@@ -500,6 +502,7 @@ pub async fn seed_demo(db: &DbPool, tz_name: &str) -> Result<bool, sqlx::Error> 
                 DbParam::Text((*description).to_string()),
                 DbParam::Text((*unit).to_string()),
                 DbParam::Decimal(*weight),
+                DbParam::OptText(handling_tag.map(ToString::to_string)),
                 DbParam::Bool(true),
                 DbParam::DateTime(ts),
                 DbParam::DateTime(ts),

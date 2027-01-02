@@ -100,7 +100,9 @@ pub async fn build_today_manifest(
         .fetch_all(
             "SELECT rd.id, rd.status, rd.assigned_quantity, rd.delivered_quantity,
                     rd.return_required, rd.rejection_reason,
-                    p.id AS product_id, p.barcode_qr, p.description, p.unit, p.weight
+                    rd.destination_label, rd.destination_lat, rd.destination_lng,
+                    p.id AS product_id, p.barcode_qr, p.description, p.unit, p.weight,
+                    p.handling_tag
              FROM route_details rd
              JOIN products p ON p.id = rd.product_id
              WHERE rd.route_id = $1
@@ -157,6 +159,9 @@ pub async fn build_today_manifest(
             "delivered_quantity": delivered,
             "return_required": d.get_bool("return_required"),
             "rejection_reason": d.get_opt_str("rejection_reason"),
+            "destination_label": d.get_opt_str("destination_label"),
+            "destination_lat": d.get_opt_f64("destination_lat"),
+            "destination_lng": d.get_opt_f64("destination_lng"),
             "last_scan_at": last_scan.get(&did).map(|dt| iso_utc(*dt)),
             "product": {
                 "id": d.get_uuid("product_id").to_string(),
@@ -164,6 +169,7 @@ pub async fn build_today_manifest(
                 "description": d.get_str("description"),
                 "unit": d.get_str("unit"),
                 "weight": d.get_f64("weight"),
+                "handling_tag": d.get_opt_str("handling_tag"),
             }
         }));
     }

@@ -42,3 +42,33 @@ export function ActiveBadge({ active }: { active: boolean }) {
 		</Badge>
 	);
 }
+
+const HANDLING_TAG_META: Record<string, { label: string; className: string }> = {
+	FRAGILE: {
+		label: "FRÁGIL",
+		className: "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300",
+	},
+	HEAVY: {
+		label: "PESADO",
+		className: "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
+	},
+	COLD: {
+		label: "FRÍO",
+		className: "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
+	},
+	DELICATE: {
+		label: "NO APILAR",
+		className: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+	},
+};
+
+export function HandlingTagBadge({ tag }: { tag: string | null | undefined }) {
+	if (!tag) return null;
+	const meta = HANDLING_TAG_META[tag.toUpperCase()];
+	if (!meta) return null;
+	return (
+		<Badge className={`ms-1.5 font-semibold text-[10px] ${meta.className}`} variant="outline">
+			{meta.label}
+		</Badge>
+	);
+}

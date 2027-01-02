@@ -387,12 +387,15 @@ export type UserOut = UserBrief & {
 	created_at: string;
 };
 
+export type HandlingTag = "FRAGILE" | "HEAVY" | "COLD" | "DELICATE";
+
 export type ProductOut = {
 	id: string;
 	barcode_qr: string;
 	description: string;
 	unit: string;
 	weight: number;
+	handling_tag?: HandlingTag | null;
 	is_active: boolean;
 	created_at: string;
 };
@@ -421,12 +424,22 @@ export type RouteOut = {
 
 export type RouteDetailItem = {
 	id: string;
-	product: { id: string; barcode_qr: string; description: string; unit: string; weight: number };
+	product: {
+		id: string;
+		barcode_qr: string;
+		description: string;
+		unit: string;
+		weight: number;
+		handling_tag?: HandlingTag | null;
+	};
 	status: string;
 	assigned_quantity: number;
 	delivered_quantity: number;
 	return_required: boolean;
 	rejection_reason: string | null;
+	destination_label?: string | null;
+	destination_lat?: number | null;
+	destination_lng?: number | null;
 	last_scan_at: string | null;
 	/** Firma y foto de la entrega (rutas internas /uploads/...). */
 	pod_signature_url: string | null;

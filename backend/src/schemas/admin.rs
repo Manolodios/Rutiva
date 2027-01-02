@@ -26,6 +26,20 @@ pub struct UserBrief {
     pub role: Role,
 }
 
+pub fn normalize_handling_tag(raw: Option<&str>) -> Result<Option<String>, AppError> {
+    let Some(s) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let upper = s.to_uppercase();
+    match upper.as_str() {
+        "FRAGILE" | "HEAVY" | "COLD" | "DELICATE" => Ok(Some(upper)),
+        _ => Err(AppError::validation(
+            "handling_tag",
+            "Etiqueta inválida (use FRAGILE, HEAVY, COLD o DELICATE)",
+        )),
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProductBrief {
     pub id: Uuid,
@@ -33,6 +47,7 @@ pub struct ProductBrief {
     pub description: String,
     pub unit: String,
     pub weight: f64,
+    pub handling_tag: Option<String>,
 }
 
 // ------------------------------------------------------------------ trucks --
@@ -222,6 +237,8 @@ pub struct ProductCreate {
     pub unit: String,
     #[serde(default)]
     pub weight: f64,
+    #[serde(default)]
+    pub handling_tag: Option<String>,
 }
 
 impl ProductCreate {
@@ -246,6 +263,7 @@ impl ProductCreate {
         if !self.weight.is_finite() || self.weight < 0.0 {
             return Err(AppError::validation("weight", "Debe ser mayor o igual a 0"));
         }
+        normalize_handling_tag(self.handling_tag.as_deref())?;
         Ok(())
     }
 }
@@ -260,6 +278,8 @@ pub struct ProductUpdate {
     pub unit: Option<String>,
     #[serde(default)]
     pub weight: Option<f64>,
+    #[serde(default)]
+    pub handling_tag: PatchField<String>,
     #[serde(default)]
     pub is_active: Option<bool>,
 }
@@ -294,6 +314,9 @@ impl ProductUpdate {
         {
             return Err(AppError::validation("weight", "Debe ser mayor o igual a 0"));
         }
+        if let PatchField::Value(tag) = &self.handling_tag {
+            normalize_handling_tag(Some(tag.as_str()))?;
+        }
         Ok(())
     }
 }
@@ -305,6 +328,7 @@ pub struct ProductOut {
     pub description: String,
     pub unit: String,
     pub weight: f64,
+    pub handling_tag: Option<String>,
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
 }
@@ -367,6 +391,12 @@ pub struct RouteOut {
 pub struct RouteDetailAssign {
     pub product_id: Uuid,
     pub assigned_quantity: i32,
+    #[serde(default)]
+    pub destination_label: Option<String>,
+    #[serde(default)]
+    pub destination_lat: Option<f64>,
+    #[serde(default)]
+    pub destination_lng: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -389,6 +419,36 @@ impl BulkAssignRequest {
                     "Debe estar entre 1 y 100000",
                 ));
             }
+            if let Some(label) = &item.destination_label
+                && label.chars().count() > 200
+            {
+                return Err(AppError::validation(
+                    "destination_label",
+                    "Máximo 200 caracteres",
+                ));
+            }
+            if let Some(lat) = item.destination_lat
+                && (!lat.is_finite() || !(-90.0..=90.0).contains(&lat))
+            {
+                return Err(AppError::validation(
+                    "destination_lat",
+                    "Debe estar entre -90 y 90",
+                ));
+            }
+            if let Some(lng) = item.destination_lng
+                && (!lng.is_finite() || !(-180.0..=180.0).contains(&lng))
+            {
+                return Err(AppError::validation(
+                    "destination_lng",
+                    "Debe estar entre -180 y 180",
+                ));
+            }
+            if item.destination_lat.is_some() != item.destination_lng.is_some() {
+                return Err(AppError::validation(
+                    "destination_lat",
+                    "Debe indicar tanto latitud como longitud",
+                ));
+            }
         }
         Ok(())
     }
@@ -403,6 +463,9 @@ pub struct RouteDetailItem {
     pub delivered_quantity: i32,
     pub return_required: bool,
     pub rejection_reason: Option<String>,
+    pub destination_label: Option<String>,
+    pub destination_lat: Option<f64>,
+    pub destination_lng: Option<f64>,
     pub last_scan_at: Option<DateTime<Utc>>,
     pub pod_signature_url: Option<String>,
     pub pod_photo_url: Option<String>,

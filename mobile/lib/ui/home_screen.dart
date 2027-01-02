@@ -328,21 +328,12 @@ class _HomeTabState extends State<_HomeTab> {
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: OutlinedButton.icon(
+            child: GiantActionButton(
+              label: 'PROBLEMA / NO ENTREGADO',
+              subtitle: 'Local cerrado, producto dañado o rechazado (con foto)',
+              icon: Icons.report_problem_rounded,
+              color: AppColors.rejectOrange,
               onPressed: () => _openScan('REJECT'),
-              icon: const Icon(Icons.report_gmailerrorred_rounded),
-              label: const Text('RECHAZAR ENTREGA'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-                foregroundColor: AppColors.rejectOrange,
-                side: BorderSide(
-                  color: AppColors.rejectOrange.withAlpha(150),
-                ),
-                textStyle: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.3,
-                ),
-              ),
             ),
           ),
           const SizedBox(height: 8),
